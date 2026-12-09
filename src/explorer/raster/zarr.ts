@@ -78,7 +78,7 @@ export function openZarr(store: AsyncStore, array: string): Promise<OpenedZarr> 
   let p = opened.get(store);
   if (!p) {
     p = (async () => {
-      const consolidated = await zarr.withMaybeConsolidatedMetadata(store);
+      const consolidated = await zarr.withMaybeConsolidatedMetadata(store, { format: "v3" });
       const root = await zarr.open.v3(zarr.root(consolidated), { kind: "group" });
       const attrs = root.attrs as Attrs;
       const source = await ZarrSource.open(root, { geoZarrMetadata: withArrayAssets(attrs, array), epsgResolver });
