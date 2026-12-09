@@ -19,6 +19,9 @@ import {
 } from "./colormap";
 import { activeYear, monthFor, yearFor, type ExplorerState } from "../state";
 import { fortyReader } from "./reader";
+import { ZarrLayer, type ZarrInput, type ZarrSource } from "@developmentseed/deck.gl-zarr";
+import type * as zarr from "zarrita";
+import { openZarr, readTile, storeFor, type AsyncStore, type ZarrTileOptions } from "./zarr";
 import { createSourceLimiter, sourceCoopLimiter } from "./limiter";
 import { logFailureOnce } from "./retry-fetch";
 import { ARGMAX_NODATA, argmaxClasses } from "./forty";
@@ -35,6 +38,7 @@ export function sourceId(def: LayerDef, itemId: string | undefined, t: TimeKey):
 type ClassTileData = { texture: Texture; lut: Texture; width: number; height: number; byteLength: number };
 type TileFns = {
   getTileData: (image: GeoTIFF | Overview, o: GetTileDataOptions) => Promise<ClassTileData>;
+  getZarrTileData: (arr: zarr.Array<"uint8">, o: ZarrTileOptions) => Promise<ClassTileData>;
   renderTile: (d: ClassTileData) => RenderTileResult;
 };
 
@@ -50,7 +54,7 @@ function tileFns(def: LayerDef, mode: "main" | "presence"): TileFns {
   const legend: Legend = def.legend;
   const nodata = nodataOf(def);
   let lutBytes: Uint8Array;
-  let toIndices: (bands: ReturnType<typeof readBands>) => Uint8Array;
+  let toIndices: (bands: ArrayLike<number>[]) => Uint8Array;
 
   if (mode === "presence") {
     lutBytes = presenceLut(GFT_PRESENCE_COLOR);
@@ -60,7 +64,7 @@ function tileFns(def: LayerDef, mode: "main" | "presence"): TileFns {
     const nClasses = legend.kind === "classes" ? legend.classes.length : 0;
     lutBytes = buildLut(legend, [ARGMAX_NODATA, ...nodata]);
     toIndices = (bands) => argmaxClasses(bands, ARGMAX_NODATA, bands.length < nClasses);
-  } else if (def.render === "ramp" && legend.kind === "ramp") {
+  } else if (def.render === "ramp" && legend.kind === "ramp" && !legend.integer) {
     lutBytes = buildLut(legend, nodata);
     const { min, max } = legend;
     // uint16 years etc: rescale on the CPU into 1..255, nodata -> 0 (transparent).
@@ -71,12 +75,18 @@ function tileFns(def: LayerDef, mode: "main" | "presence"): TileFns {
   }
 
   const lutFor = lutTextureProvider(lutBytes);
+  const toTile = (device: Device, bands: ArrayLike<number>[], width: number, height: number): ClassTileData => {
+    const data = toIndices(bands);
+    return { texture: createClassTexture(device, data, width, height), lut: lutFor(device), width, height, byteLength: data.byteLength };
+  };
   return {
     getTileData: async (image, { device, x, y, signal, pool }) => {
       const { array } = await image.fetchTile(x, y, { boundless: false, pool, signal });
-      const data = toIndices(readBands(array));
-      const texture = createClassTexture(device as Device, data, array.width, array.height);
-      return { texture, lut: lutFor(device as Device), width: array.width, height: array.height, byteLength: data.byteLength };
+      return toTile(device as Device, readBands(array), array.width, array.height);
+    },
+    getZarrTileData: async (arr, { device, signal, sliceSpec }) => {
+      const { data, width, height } = await readTile(arr, sliceSpec, signal);
+      return toTile(device as Device, [data], width, height);
     },
     renderTile: (data) => ({
       renderPipeline: [
@@ -262,6 +272,7 @@ export function frameLayerIds(state: ExplorerState, zoom: number): string[] {
     if (!def || zoom < def.minZoom) return [];
     const key = frameFor(def, state, zoom).key;
     const gen = frames.get(key);
+    if (def.zarr) return [`zarr:${gen?.renderId ?? key}`];
     return [gen?.sources ? `mosaic:${gen.renderId}` : `cog:${gen?.renderId ?? key}`];
   });
 }
@@ -287,6 +298,55 @@ export function markFramePrepared(state: ExplorerState, zoom: number) {
   }
 }
 
+function keepTile(gen: Gen, data: ClassTileData): ClassTileData {
+  if (gen.disposed) data.texture.destroy(); // finished after its generation was dropped
+  else { gen.textures.add(data.texture); gen.byteLength += data.byteLength; }
+  return data;
+}
+function dropTile(gen: Gen, tile: { content?: ClassTileData | null }) {
+  const tex = tile.content?.texture;
+  if (tex && gen.textures.delete(tex)) { gen.byteLength -= tile.content?.byteLength ?? 0; tex.destroy(); }
+}
+
+// The layer opens the store through the shared, cached open, so its shard indexes outlive layer rebuilds.
+class ExplorerZarrLayer extends ZarrLayer<ClassTileData, "uint8"> {
+  static layerName = "ExplorerZarrLayer";
+
+  declare props: ZarrLayer<ClassTileData, "uint8">["props"] & { explorerArray: string };
+  protected _openSource(input: ZarrInput, signal: AbortSignal): Promise<ZarrSource<"uint8">> {
+    signal.throwIfAborted();
+    return openZarr(input as AsyncStore, this.props.explorerArray).then((o) => o.source as ZarrSource<"uint8">);
+  }
+}
+
+function zarrFor(def: LayerDef, gen: Gen, id: string, opacity: number, track: Track) {
+  const fns = fnsFor(def, gen.mode);
+  const url = def.url({});
+  return new ExplorerZarrLayer({
+    id,
+    source: storeFor(url),
+    ...({ explorerArray: def.zarr!.array } as object),
+    selection: {},
+    maxRequests: gen.background ? 4 : 32,
+    getTileData: async (arr, o) => keepTile(gen, await fns.getZarrTileData(arr, o)),
+    renderTile: fns.renderTile,
+    onTileUnload: (tile: { content?: ClassTileData | null }) => dropTile(gen, tile),
+    opacity,
+    onError: (err: Error) => {
+      logFailureOnce(url, err);
+      gen.failedSources.add(id);
+      finish(track, gen);
+      onFailures?.();
+    },
+    onTileError: (err: Error) => {
+      logFailureOnce(`tile of ${url}`, err);
+      gen.tileFailed = true;
+      onFailures?.();
+    },
+    onViewportLoad: () => finish(track, gen),
+  });
+}
+
 // Keep standalone opens tied to deck's abort signal while applying our resolver and shared limiter.
 class ExplorerCOGLayer extends COGLayer<ClassTileData> {
   static layerName = "ExplorerCOGLayer";
@@ -305,17 +365,9 @@ function cogFor(def: LayerDef, gen: Gen, id: string, url: string, opacity: numbe
     source: source ?? url,
     ...({ explorerLimiter: gen.limiter } as object),
     maxRequests: gen.background ? 4 : 256,
-    getTileData: async (image, o) => {
-      const data = await fns.getTileData(image, o);
-      if (gen.disposed) data.texture.destroy(); // finished after its generation was dropped
-      else { gen.textures.add(data.texture); gen.byteLength += data.byteLength; }
-      return data;
-    },
+    getTileData: async (image, o) => keepTile(gen, await fns.getTileData(image, o)),
     renderTile: fns.renderTile,
-    onTileUnload: (tile: { content?: ClassTileData | null }) => {
-      const tex = tile.content?.texture;
-      if (tex && gen.textures.delete(tex)) { gen.byteLength -= tile.content?.byteLength ?? 0; tex.destroy(); }
-    },
+    onTileUnload: (tile: { content?: ClassTileData | null }) => dropTile(gen, tile),
     opacity,
     // A header that still fails after the fetch retries counts as settled, so the generation can finish.
     onError: (err: Error) => {
@@ -347,6 +399,7 @@ function cogFor(def: LayerDef, gen: Gen, id: string, url: string, opacity: numbe
 
 function layersFor(def: LayerDef, gen: Gen, opacity: number, track: Track): Layer {
   const urlArgs = { year: gen.t.year, month: gen.t.month };
+  if (def.zarr) return zarrFor(def, gen, `zarr:${gen.renderId}`, opacity, track);
   if (!gen.sources) {
     return cogFor(def, gen, `cog:${gen.renderId}`, def.url(urlArgs), opacity, track);
   }

@@ -29,6 +29,9 @@ importers:
       '@developmentseed/deck.gl-raster':
         specifier: 0.10.0
         version: 0.10.0(17770b1ac507fadcaf69020fab4fb0d1)
+      '@developmentseed/deck.gl-zarr':
+        specifier: 0.10.0
+        version: 0.10.0(17770b1ac507fadcaf69020fab4fb0d1)
       '@developmentseed/geotiff':
         specifier: 0.10.0
         version: 0.10.0
@@ -62,6 +65,9 @@ importers:
       sharp:
         specifier: ^0.34.5
         version: 0.34.5
+      zarrita:
+        specifier: 0.7.7
+        version: 0.7.7
     devDependencies:
       '@playwright/test':
         specifier: ^1.64.1
@@ -196,8 +202,19 @@ packages:
       '@luma.gl/core': ^9.4.0
       '@luma.gl/shadertools': ^9.4.0
 
+  '@developmentseed/deck.gl-zarr@0.10.0':
+    resolution: {integrity: sha512-HQn4JaLfKM+dF0PEQQmN2zXjf32L4BJs6XbYavZZxrY5DPbwkIhtCHTwo02XXG255mAYuxj2Oj56orG95yJmhQ==}
+    peerDependencies:
+      '@deck.gl/core': ^9.4.0
+      '@deck.gl/geo-layers': ^9.4.0
+      '@deck.gl/layers': ^9.4.0
+      '@luma.gl/core': ^9.4.0
+
   '@developmentseed/geotiff@0.10.0':
     resolution: {integrity: sha512-GD28SCeDz85lam+/nUYRCzPQhJwtNjgfx0T4F9/CrY9WUDEqy1ZV0LmQn7lGsHJLnb/A3rkHJN2sALl9Fn5YqQ==}
+
+  '@developmentseed/geozarr@0.10.0':
+    resolution: {integrity: sha512-6MQXujBO11Xr18KXTN8iZKF2KbJp5kUoINpokyqsNWIWkyVyRMPQ0Ho+8fRw8qOlvT20/e2BV1igPW0LuLeaCA==}
 
   '@developmentseed/lzw-tiff-decoder@0.2.2':
     resolution: {integrity: sha512-bsBIdV1LyqcrtnYtIYu3C/297X2wxeYkmmhHzR02OOX823sGxT8GLGdenTmwoXvNWkozk3b+ptXtJeSUmNPaTA==}
@@ -1023,6 +1040,9 @@ packages:
   '@webgpu/types@0.1.74':
     resolution: {integrity: sha512-lgiI4hbuLcI9unnm2cL/tvCaQU45dp0xcLWJh5uB/9MBGvIA4F8XIk7nSiBeg+K4xWGYwgZKn80LmERI5CxoTA==}
 
+  '@zarrita/storage@0.2.1':
+    resolution: {integrity: sha512-IdRYg9hFUXEvZ2KFtJktOMRtzCWIT7In0UU+LFSZejoeUBH/b89Ok9FodLM7Qx9cQGt1ASD9AK9LFogaNzLGhQ==}
+
   a5-js@0.10.1:
     resolution: {integrity: sha512-UeTPtqZzXpDBLX0sm9GaUXArwHntBGQ9M1Bh7rB/wjibQEOmvaq5amgJKc4xf0A9GO9JgFhHRvlvdCeiav2+/g==}
 
@@ -1349,6 +1369,9 @@ packages:
 
   fflate@0.7.4:
     resolution: {integrity: sha512-5u2V/CDW15QM1XbbgS+0DfPxVB+jUKhWEKuuFuHncbk3tEEqzmoXL+2KyOFuKGqOnmdIy0/davWF1CkuwtibCw==}
+
+  fflate@0.8.4:
+    resolution: {integrity: sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ==}
 
   flatbuffers@25.9.23:
     resolution: {integrity: sha512-MI1qs7Lo4Syw0EOzUl0xjs2lsoeqFku44KpngfIduHBYvzm8h2+7K8YMQh1JtVVVrUvhLpNwqVi4DERegUJhPQ==}
@@ -1736,6 +1759,9 @@ packages:
   nth-check@2.1.1:
     resolution: {integrity: sha512-lqjrjmaOoAnWfMmBPL+XNnynZh2+swxiX3WUE0s4yEHI6m+AwrK2UZOimIRl3X/4QctVqS8AiZjFqyOGrMXb/w==}
 
+  numcodecs@0.3.2:
+    resolution: {integrity: sha512-6YSPnmZgg0P87jnNhi3s+FVLOcIn3y+1CTIgUulA3IdASzK9fJM87sUFkpyA+be9GibGRaST2wCgkD+6U+fWKw==}
+
   obug@3.0.0:
     resolution: {integrity: sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==}
     engines: {node: '>=12.20.0'}
@@ -1867,6 +1893,9 @@ packages:
   readdirp@4.1.2:
     resolution: {integrity: sha512-GDhwkLfywWL2s6vEjyhri+eXmfH6j1L7JE27WhqLeYzoh/A3DBaYGEj2H/HFZCn/kMfim73FXxEJTw06WtxQwg==}
     engines: {node: '>= 14.18.0'}
+
+  reference-spec-reader@0.2.0:
+    resolution: {integrity: sha512-q0mfCi5yZSSHXpCyxjgQeaORq3tvDsxDyzaadA/5+AbAUwRyRuuTh0aRQuE/vAOt/qzzxidJ5iDeu1cLHaNBlQ==}
 
   regex-recursion@6.0.2:
     resolution: {integrity: sha512-0YCaSCq2VRIebiaUviZNs0cBz1kg5kVS2UKUfNIx8YVs1cN3AV7NTctO5FOKBA+UT2BPJIWZauYHPqJODG50cg==}
@@ -2176,6 +2205,10 @@ packages:
       uploadthing:
         optional: true
 
+  unzipit@2.1.1:
+    resolution: {integrity: sha512-GNIM737c1VV8Z5VD2gSs3SERnqe7KS+dHAmqN9GzdXHB3k4NfXcgNv0+z0br7gJZdhJvv8+MCxBwLvRy7fOhyg==}
+    engines: {node: '>=18'}
+
   util-deprecate@1.0.2:
     resolution: {integrity: sha512-EPD5q1uXyFxJpCrLnCc1nHnq3gOa6DZBocAIiI2TaSCA7VCJ1UJDMagCzIkXNsUYfD1daK//LTEQ8xiIbrHtcw==}
 
@@ -2326,6 +2359,9 @@ packages:
   yoctocolors@2.1.2:
     resolution: {integrity: sha512-CzhO+pFNo8ajLM2d2IW/R93ipy99LWjtwblvC1RsoSUMZgyLbYFr221TnSNT7GjGdYui6P459mw9JH/g/zW2ug==}
     engines: {node: '>=18'}
+
+  zarrita@0.7.7:
+    resolution: {integrity: sha512-OxqPFBEHbqtupl3Y9ZX37nXrAbk0UljXdr6ykHiFaz/1vXnb9/EYHXCWjPQ3syc4Ssdu//s8INVgeJHThMF8dA==}
 
   zod-to-json-schema@3.25.1:
     resolution: {integrity: sha512-pM/SU9d3YAggzi6MtR4h7ruuQlqKtad8e9S0fmxcMi+ueAK5Korys/aWcV9LIIHTVbj01NdzxcnXSN+O74ZIVA==}
@@ -2558,6 +2594,23 @@ snapshots:
     transitivePeerDependencies:
       - geotiff
 
+  '@developmentseed/deck.gl-zarr@0.10.0(17770b1ac507fadcaf69020fab4fb0d1)':
+    dependencies:
+      '@deck.gl/core': 9.4.1(@luma.gl/webgpu@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2)))
+      '@deck.gl/geo-layers': 9.4.1(47ea7cbf63ce61f8bcd937119070e1c3)
+      '@deck.gl/layers': 9.4.1(@deck.gl/core@9.4.1(@luma.gl/webgpu@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))))(@loaders.gl/core@4.5.4)(@luma.gl/core@9.4.2)(@luma.gl/engine@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2)))
+      '@developmentseed/affine': 0.10.0
+      '@developmentseed/deck.gl-raster': 0.10.0(17770b1ac507fadcaf69020fab4fb0d1)
+      '@developmentseed/geozarr': 0.10.0
+      '@developmentseed/proj': 0.10.0
+      '@luma.gl/core': 9.4.2
+      zarrita: 0.7.7
+    transitivePeerDependencies:
+      - '@deck.gl/mesh-layers'
+      - '@developmentseed/morecantile'
+      - '@luma.gl/shadertools'
+      - geotiff
+
   '@developmentseed/geotiff@0.10.0':
     dependencies:
       '@chunkd/source': 11.4.2
@@ -2573,6 +2626,11 @@ snapshots:
       uuid: 14.0.3
     transitivePeerDependencies:
       - geotiff
+
+  '@developmentseed/geozarr@0.10.0':
+    dependencies:
+      '@developmentseed/affine': 0.10.0
+      zod: 4.6.7
 
   '@developmentseed/lzw-tiff-decoder@0.2.2': {}
 
@@ -3401,6 +3459,11 @@ snapshots:
 
   '@webgpu/types@0.1.74': {}
 
+  '@zarrita/storage@0.2.1':
+    dependencies:
+      reference-spec-reader: 0.2.0
+      unzipit: 2.1.1
+
   a5-js@0.10.1: {}
 
   acorn@8.15.0: {}
@@ -3789,6 +3852,8 @@ snapshots:
       picomatch: 4.0.7
 
   fflate@0.7.4: {}
+
+  fflate@0.8.4: {}
 
   flatbuffers@25.9.23: {}
 
@@ -4407,6 +4472,10 @@ snapshots:
     dependencies:
       boolbase: 1.0.0
 
+  numcodecs@0.3.2:
+    dependencies:
+      fflate: 0.8.4
+
   obug@3.0.0: {}
 
   ofetch@1.5.1:
@@ -4527,6 +4596,8 @@ snapshots:
       util-deprecate: 1.0.2
 
   readdirp@4.1.2: {}
+
+  reference-spec-reader@0.2.0: {}
 
   regex-recursion@6.0.2:
     dependencies:
@@ -4898,6 +4969,8 @@ snapshots:
       ofetch: 1.5.1
       ufo: 1.6.1
 
+  unzipit@2.1.1: {}
+
   util-deprecate@1.0.2: {}
 
   uuid@14.0.3: {}
@@ -4985,6 +5058,11 @@ snapshots:
       yoctocolors: 2.1.2
 
   yoctocolors@2.1.2: {}
+
+  zarrita@0.7.7:
+    dependencies:
+      '@zarrita/storage': 0.2.1
+      numcodecs: 0.3.2
 
   zod-to-json-schema@3.25.1(zod@3.25.76):
     dependencies:

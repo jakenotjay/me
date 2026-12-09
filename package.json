@@ -19,6 +19,7 @@
     "@deck.gl/mesh-layers": "~9.4.1",
     "@developmentseed/deck.gl-geotiff": "0.10.0",
     "@developmentseed/deck.gl-raster": "0.10.0",
+    "@developmentseed/deck.gl-zarr": "0.10.0",
     "@developmentseed/geotiff": "0.10.0",
     "@developmentseed/proj": "0.10.0",
     "@developmentseed/range-reader": "0.10.0",
@@ -29,7 +30,8 @@
     "astro": "^5.16.6",
     "maplibre-gl": "^5.24.0",
     "proj4": "^2.22.0",
-    "sharp": "^0.34.5"
+    "sharp": "^0.34.5",
+    "zarrita": "0.7.7"
   },
   "devDependencies": {
     "@playwright/test": "^1.64.1",
