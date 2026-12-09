@@ -1,3 +1,4 @@
+import { buildLut } from "../raster/colormap";
 import { argmaxClasses, ARGMAX_NODATA } from "../raster/forty";
 import type { ClassEntry, LayerDef } from "../types";
 
@@ -17,6 +18,12 @@ function rampColor(def: LayerDef, value: number): string | undefined {
   const t = (value - lg.min) / (lg.max - lg.min);
   const i = Math.max(0, Math.min(lg.colors.length - 1, Math.round(t * (lg.colors.length - 1))));
   return lg.colors[i];
+}
+
+/** The colour the map draws for `value` (a whole-number ramp), as #RRGGBB. */
+function drawnColor(def: LayerDef, value: number): string {
+  const lut = buildLut(def.legend);
+  return "#" + [0, 1, 2].map((ch) => lut[value * 4 + ch].toString(16).padStart(2, "0")).join("").toUpperCase();
 }
 
 /** ForTy bands: probability = value / 250 (v1's implicit "other land" is what the bands leave). Highest first. */
@@ -58,6 +65,16 @@ export function decodeValue(def: LayerDef, values: number[] | null): Decoded {
       .join(" · ");
     return { label: entry.label, color: entry.color, detail };
   }
+
+  if (def.id === "hansen-lossyear") {
+    const v = values[0];
+    return v >= 1 && v <= 25 ? { label: `Loss in ${2000 + v}`, color: drawnColor(def, v) } : { label: "No loss" };
+  }
+  if (def.id === "hansen-treecover2000") {
+    const v = values[0];
+    return v >= 1 && v <= 100 ? { label: `${v}% tree cover in 2000`, color: drawnColor(def, v) } : { label: "No tree cover" };
+  }
+  if (def.id === "hansen-gain" && values[0] === 0) return { label: "No gain" };
 
   if (def.render === "ramp") {
     const v = values[0];

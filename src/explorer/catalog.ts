@@ -10,6 +10,13 @@ const FORTY_V2_ORIGIN = {
   by: "Nature Trace (Neumann et al.), Scientific Data paper",
   url: "https://www.nature.com/articles/s41597-026-08299-5",
 };
+const HANSEN_ORIGIN = { by: "Hansen/UMD/Google/USGS/NASA", url: "https://glad.earthengine.app/view/global-forest-change" };
+const HANSEN_CITATION = {
+  license: "CC BY 4.0",
+  licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
+  text: "Hansen et al. 2013, Science 342",
+  url: "https://doi.org/10.1126/science.1244693",
+};
 const TMF_ORIGIN = { by: "European Commission JRC, TMF v1.2025", url: "https://forobs.jrc.ec.europa.eu/TMF/data" };
 function need<T>(v: T | undefined, name: string): T {
   if (v === undefined || v === null || (v as unknown) === "") throw new Error(`catalog url: missing ${name}`);
@@ -146,6 +153,13 @@ const fortyUrl =
     version === "v2"
       ? `${BASE}/forest-typology-2020/v2_beta/${need(year, "year")}/${need(id, "id")}.tif`
       : `${BASE}/forest-typology-2020/v1/${need(id, "id")}.tif`;
+
+/** URL of a Hansen GeoZarr store; `version` is the layer's release directory. */
+const hansenStore = (layer: string, version: string) => () =>
+  `${BASE}/hansen-global-forest-change/${layer}/${version}/${layer}.zarr`;
+
+// Same stops as the lossyear colour table of the COG conversion: yellow (2001) through red to purple (2025).
+const LOSSYEAR_COLORS = ["#FFFF66", "#FF8C00", "#DC143C", "#800080"];
 
 export const monthsOf = (y0: number, y1: number) =>
   range(y0, y1).flatMap((y) => range(1, 12).map((m) => `${y}-${String(m).padStart(2, "0")}`));
@@ -321,6 +335,96 @@ export const LAYERS: LayerDef[] = [
     render: "classes",
     nodata: [0],
     defaultOpacity: 0.85,
+  },
+  {
+    id: "hansen-lossyear",
+    group: "hansen",
+    title: "Hansen forest loss year",
+    description:
+      "Year of gross forest cover loss at 30 m, 2001–2025: a stand-replacement disturbance of tree cover (release GFC-2025-v1.13).",
+    sourceUrl: readme("hansen-global-forest-change"),
+    origin: HANSEN_ORIGIN,
+    citation: HANSEN_CITATION,
+    minZoom: 0,
+    zarr: { array: "lossyear" },
+    url: hansenStore("lossyear", "v1_13"),
+    legend: {
+      kind: "ramp",
+      colors: LOSSYEAR_COLORS,
+      min: 1,
+      max: 25,
+      minLabel: "2001",
+      maxLabel: "2025",
+      integer: true,
+      note: "Year of forest loss. Transparent where there was no loss.",
+    },
+    render: "ramp",
+    nodata: [0],
+    defaultOpacity: 0.85,
+  },
+  {
+    id: "hansen-treecover2000",
+    group: "hansen",
+    title: "Hansen tree cover 2000",
+    description: "Canopy closure in 2000 for vegetation taller than 5 m, in percent.",
+    sourceUrl: readme("hansen-global-forest-change"),
+    origin: HANSEN_ORIGIN,
+    citation: HANSEN_CITATION,
+    minZoom: 0,
+    zarr: { array: "treecover2000" },
+    url: hansenStore("treecover2000", "v1_1"),
+    legend: {
+      kind: "ramp",
+      colors: ["#D9F0A3", "#ADDD8E", "#78C679", "#31A354", "#006837"],
+      min: 1,
+      max: 100,
+      minLabel: "1%",
+      maxLabel: "100%",
+      integer: true,
+      note: "Canopy closure. Transparent where there is none.",
+    },
+    render: "ramp",
+    nodata: [0],
+    defaultOpacity: 0.7,
+  },
+  {
+    id: "hansen-gain",
+    group: "hansen",
+    title: "Hansen forest gain 2000–2012",
+    description: "Where tree cover grew from non-forest to forest between 2000 and 2012.",
+    sourceUrl: readme("hansen-global-forest-change"),
+    origin: HANSEN_ORIGIN,
+    citation: HANSEN_CITATION,
+    minZoom: 0,
+    zarr: { array: "gain" },
+    url: hansenStore("gain", "v1_1"),
+    legend: { kind: "classes", classes: [{ value: 1, label: "Forest gain 2000–2012", color: "#0066FF" }] },
+    render: "classes",
+    nodata: [0],
+    defaultOpacity: 0.85,
+  },
+  {
+    id: "hansen-datamask",
+    group: "hansen",
+    title: "Hansen data mask",
+    description: "Which pixels the Hansen layers map: land, permanent water, or no data.",
+    sourceUrl: readme("hansen-global-forest-change"),
+    origin: HANSEN_ORIGIN,
+    citation: HANSEN_CITATION,
+    minZoom: 0,
+    zarr: { array: "datamask" },
+    url: hansenStore("datamask", "v1_1"),
+    legend: {
+      kind: "classes",
+      classes: [
+        { value: 1, label: "Mapped land", color: "#BEBEBE" },
+        { value: 2, label: "Permanent water", color: "#005CE6" },
+      ],
+      note: "No data is transparent.",
+    },
+    render: "classes",
+    nodata: [0],
+    defaultOpacity: 0.5,
   },
   {
     id: "drivers",
