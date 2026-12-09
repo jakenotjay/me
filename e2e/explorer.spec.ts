@@ -119,6 +119,37 @@ test("switching a layer on opens its info, with links to the original source and
   await expect(info).toHaveAttribute("aria-expanded", "true");
 });
 
+test("Hansen forest loss year draws from the GeoZarr with range requests and inspects a pixel", async ({ page }) => {
+  const zarr: { url: string; range?: string }[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("data.source.coop") && r.url().includes("hansen-global-forest-change")) {
+      zarr.push({ url: r.url(), range: r.headers().range });
+    }
+  });
+  // Northern Mato Grosso, Brazil: forest loss in every year.
+  await page.goto("explorer/#v=-55,-11,9&l=&b=none");
+  await page.getByRole("button", { name: "Layers" }).click();
+  await page.getByRole("checkbox", { name: "Hansen forest loss year" }).check();
+  await expect(page.locator("#legend")).toContainText("Hansen forest loss year", { timeout: 30_000 });
+  await expect(page.locator("#legend")).toContainText("Source: Hansen/UMD/Google/USGS/NASA");
+  await page.waitForFunction(() => {
+    const explorer = (window as unknown as {
+      __explorer?: { isLayerLoaded(id: string): boolean; liveTextureCount(): number };
+    }).__explorer;
+    return explorer?.isLayerLoaded("hansen-lossyear") && explorer.liveTextureCount() > 0;
+  }, null, { timeout: 60_000 });
+  // Tiles are ranges into the .zarr store's shards, never a whole shard or a COG.
+  expect(zarr.length).toBeGreaterThan(0);
+  expect(zarr.every((r) => r.url.includes("/lossyear/v1_13/lossyear.zarr/"))).toBe(true);
+  expect(zarr.filter((r) => r.url.includes("/c/")).every((r) => r.range?.startsWith("bytes="))).toBe(true);
+
+  await page.getByRole("button", { name: "Inspect" }).click();
+  const box = (await page.locator("#map").boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.locator("#left")).toContainText("Hansen forest loss year", { timeout: 45_000 });
+  await expect(page.locator("#left")).toContainText(/No loss|Loss in 20\d\d/, { timeout: 45_000 });
+});
+
 test("ForTy opens more than six visible COGs before waiting for headers", async ({ page }) => {
   let release!: () => void;
   const gate = new Promise<void>((resolve) => { release = resolve; });

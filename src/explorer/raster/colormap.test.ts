@@ -120,3 +120,19 @@ describe("presenceLut", () => {
     expect(Array.from(l.slice(1020, 1024))).toEqual([0x4d, 0x92, 0x21, 255]);
   });
 });
+
+describe("buildLut integer ramp", () => {
+  const lut = buildLut({ kind: "ramp", colors: ["#000000", "#FF0000"], min: 1, max: 3, minLabel: "1", maxLabel: "3", integer: true });
+
+  it("gives each whole value from min to max its own colour, by value", () => {
+    expect(Array.from(lut.slice(4, 8))).toEqual([0, 0, 0, 255]);
+    expect(Array.from(lut.slice(8, 12))).toEqual([128, 0, 0, 255]);
+    expect(Array.from(lut.slice(12, 16))).toEqual([255, 0, 0, 255]);
+  });
+
+  it("leaves 0 and values past max transparent", () => {
+    expect(lut[3]).toBe(0);
+    expect(lut[4 * 4 + 3]).toBe(0);
+    expect(lut[255 * 4 + 3]).toBe(0);
+  });
+});

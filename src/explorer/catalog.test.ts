@@ -1,13 +1,13 @@
 import { describe, it, expect } from "vitest";
 import { LAYERS, layerById } from "./catalog";
 
-const IDS = ["forty-v2","forty-v1","tmf-annual-change","tmf-deforestation-year","tmf-degradation-year","tmf-transition-main","tmf-transition-subtypes","tmf-undisturbed-degraded","drivers","natural-planted","gfc-2020","gft-2020","surface-water"];
+const IDS = ["forty-v2","forty-v1","tmf-annual-change","tmf-deforestation-year","tmf-degradation-year","tmf-transition-main","tmf-transition-subtypes","tmf-undisturbed-degraded","drivers","natural-planted","gfc-2020","gft-2020","surface-water","hansen-lossyear","hansen-treecover2000","hansen-gain","hansen-datamask"];
 const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 
 describe("catalog", () => {
-  it("has all 13 unique ids", () => {
+  it("has all 17 unique ids", () => {
     expect(LAYERS.map((l) => l.id).sort()).toEqual([...IDS].sort());
-    expect(new Set(LAYERS.map((l) => l.id)).size).toBe(13);
+    expect(new Set(LAYERS.map((l) => l.id)).size).toBe(17);
   });
   it("has descriptions and legends", () => {
     for (const l of LAYERS) {

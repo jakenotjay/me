@@ -49,3 +49,24 @@ describe("decodeValue", () => {
     expect(decodeValue(L("drivers"), [255, 0, 0, 0, 0, 0, 0, 0]).label).toBe("no data");
   });
 });
+
+describe("decodeValue Hansen", () => {
+  it("lossyear reads 1..25 as 2001..2025 and 0 as no loss", () => {
+    const d = decodeValue(L("hansen-lossyear"), [18]);
+    expect(d.label).toBe("Loss in 2018");
+    expect(d.color).toMatch(/^#[0-9A-F]{6}$/);
+    expect(decodeValue(L("hansen-lossyear"), [1]).color).toBe("#FFFF66");
+    expect(decodeValue(L("hansen-lossyear"), [25]).color).toBe("#800080");
+    expect(decodeValue(L("hansen-lossyear"), [0]).label).toBe("No loss");
+  });
+  it("tree cover is a percentage, 0 is none", () => {
+    expect(decodeValue(L("hansen-treecover2000"), [73]).label).toBe("73% tree cover in 2000");
+    expect(decodeValue(L("hansen-treecover2000"), [0]).label).toBe("No tree cover");
+  });
+  it("gain and data mask use their legends", () => {
+    expect(decodeValue(L("hansen-gain"), [1]).label).toBe("Forest gain 2000–2012");
+    expect(decodeValue(L("hansen-gain"), [0]).label).toBe("No gain");
+    expect(decodeValue(L("hansen-datamask"), [2]).label).toBe("Permanent water");
+    expect(decodeValue(L("hansen-datamask"), [0]).label).toBe("no data");
+  });
+});
