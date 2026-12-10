@@ -69,6 +69,20 @@ describe("buildDeckLayers", () => {
     expect((ls[0] as unknown as { props: { source: string } }).props.source).toMatch(/^https:.*\.tif$/);
   });
 
+  it("builds one GeoZarr layer per Hansen layer, from its store, at every zoom", () => {
+    for (const id of ["hansen-lossyear", "hansen-treecover2000", "hansen-gain", "hansen-datamask"]) {
+      const name = id.slice("hansen-".length);
+      const ls = buildDeckLayers(st({ visible: [id] }), {}, 0);
+      expect(ls).toHaveLength(1);
+      expect(ls[0].id).toMatch(new RegExp(`^zarr:${id}\\|`));
+      expect(frameLayerIds(st({ visible: [id] }), 0)).toEqual([ls[0].id]);
+      const props = (ls[0] as unknown as { props: { source: { url: string }; selection: object } }).props;
+      expect(props.source.url).toMatch(new RegExp(`^https://data\\.source\\.coop/epoch/hansen-global-forest-change/${name}/v1_\\d+/${name}\\.zarr$`));
+      expect(props.selection).toEqual({});
+      buildDeckLayers(st({ visible: [] }), idx, 5);
+    }
+  });
+
   it("opens ForTy metadata with a 16 KiB range while preserving cancellation", async () => {
     type Item = { id: string; itemId: string; bbox: [number, number, number, number] };
     const [layer] = buildDeckLayers(st({ visible: ["forty-v2"] }), { forty: tmfItems }, 9);

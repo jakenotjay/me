@@ -10,6 +10,16 @@ export function hexToRgb(hex: string): [number, number, number] {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
+/** Colour at fraction `u` (0..1) along evenly spaced stops. */
+function lerpStops(stops: [number, number, number][], u: number): [number, number, number] {
+  const t = u * (stops.length - 1);
+  const k = Math.min(Math.floor(t), Math.max(stops.length - 2, 0));
+  const f = stops.length === 1 ? 0 : t - k;
+  const a = stops[k];
+  const b = stops[Math.min(k + 1, stops.length - 1)];
+  return [0, 1, 2].map((ch) => Math.round(a[ch] + (b[ch] - a[ch]) * f)) as [number, number, number];
+}
+
 /**
  * Build a 256-entry RGBA lookup table (1024 bytes) indexed by uint8 value.
  *
@@ -17,7 +27,8 @@ export function hexToRgb(hex: string): [number, number, number] {
  *   other value (and any out-of-range class value) is fully transparent.
  * - `ramp`: index 0 is reserved as transparent ("no data"); the colours are
  *   spread linearly over indices 1..255. Map data into 1..255 with
- *   {@link rescaleToIndex}.
+ *   {@link rescaleToIndex}. With `integer`, whole values min..max take the
+ *   colours directly (index = value) and every other index is transparent.
  *
  * `nodata` values get alpha 0 afterwards, so they are explicit rather than
  * relying on a default.
@@ -33,14 +44,13 @@ export function buildLut(legend: Legend, nodata: readonly number[] = []): Uint8A
   } else {
     const stops = legend.colors.map(hexToRgb);
     if (stops.length === 0) throw new Error("ramp needs at least one colour");
-    for (let i = 1; i < 256; i++) {
-      const t = ((i - 1) / 254) * (stops.length - 1);
-      const k = Math.min(Math.floor(t), Math.max(stops.length - 2, 0));
-      const f = stops.length === 1 ? 0 : t - k;
-      const a = stops[k];
-      const b = stops[Math.min(k + 1, stops.length - 1)];
-      for (let ch = 0; ch < 3; ch++) lut[i * 4 + ch] = Math.round(a[ch] + (b[ch] - a[ch]) * f);
-      lut[i * 4 + 3] = 255;
+    if (legend.integer) {
+      const span = legend.max - legend.min || 1;
+      for (let v = Math.max(legend.min, 0); v <= Math.min(legend.max, 255); v++) {
+        lut.set([...lerpStops(stops, (v - legend.min) / span), 255], v * 4);
+      }
+    } else {
+      for (let i = 1; i < 256; i++) lut.set([...lerpStops(stops, (i - 1) / 254), 255], i * 4);
     }
   }
   for (const v of nodata) if (Number.isInteger(v) && v >= 0 && v <= 255) lut[v * 4 + 3] = 0;

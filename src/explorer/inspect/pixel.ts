@@ -3,6 +3,7 @@ import { GeoTIFF } from "@developmentseed/geotiff";
 import { lonLatToCrs } from "../proj";
 import { readBands } from "../raster/bands";
 import { sourceCoopLimiter } from "../raster/limiter";
+import { readZarrPoint } from "../raster/zarr";
 import { monthFor } from "../state";
 import type { IndexItem, LayerDef } from "../types";
 
@@ -97,6 +98,7 @@ export async function readLayerPoint(
   lat: number,
   signal?: AbortSignal,
 ): Promise<number[] | null> {
+  if (def.zarr) return readZarrPoint(def.url({}), def.zarr.array, lon, lat, signal);
   // Layers with an inspect url (surface water) read any month it covers, not just the map's.
   const month = t.month === undefined ? undefined : def.inspectUrl ? t.month : monthFor(def, t.month);
   const urlFor = def.inspectUrl && month !== undefined ? def.inspectUrl : def.url;

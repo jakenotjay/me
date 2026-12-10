@@ -6,6 +6,7 @@ import { displayTitle, el } from "./dom";
 const GROUPS: Array<{ id: LayerGroup; title: string }> = [
   { id: "forty", title: "Forest typology (ForTy)" },
   { id: "tmf", title: "JRC Tropical Moist Forests" },
+  { id: "hansen", title: "Hansen Global Forest Change" },
   { id: "other", title: "Other Epoch datasets" },
 ];
 
@@ -133,8 +134,10 @@ function buildRow(def: LayerDef, store: Store): { box: HTMLElement; row: Row } {
   body.append(
     el("div", "note", def.description),
     el("div", "note", ["Source: ", ext(def.origin.url, def.origin.by)]),
-    el("div", "note", ["Read from ", ext(def.sourceUrl, "Epoch's source.coop mirror")]),
   );
+  const cite = def.citation;
+  if (cite) body.append(el("div", "note", ["License: ", ext(cite.licenseUrl, cite.license), ". Cite: ", ext(cite.url, cite.text), "."]));
+  body.append(el("div", "note", ["Read from ", ext(def.sourceUrl, "Epoch's source.coop mirror")]));
 
   box.append(head, body);
   return { box, row: { def, check, slider, out, setOpen } };
