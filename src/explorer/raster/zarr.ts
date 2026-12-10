@@ -60,10 +60,13 @@ export type AsyncStore = Parameters<typeof zarr.withMaybeConsolidatedMetadata>[0
 export type OpenedZarr = { source: ZarrSource; level0: Level0; array: string };
 
 const stores = new Map<string, zarr.FetchStore>();
-/** One store per URL: ZarrLayer restarts its tiles when handed a new one. */
+/**
+ * One store per URL: ZarrLayer restarts its tiles when handed a new one. Shard indexes
+ * are read with a suffix range, which source.coop serves, instead of a HEAD then a range.
+ */
 export function storeFor(url: string): zarr.FetchStore {
   let store = stores.get(url);
-  if (!store) stores.set(url, (store = new zarr.FetchStore(url)));
+  if (!store) stores.set(url, (store = new zarr.FetchStore(url, { useSuffixRequest: true })));
   return store;
 }
 
