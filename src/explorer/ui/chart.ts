@@ -171,7 +171,8 @@ export function heightAxisMax(series: HeightSeriesPoints): number {
 /** Line chart of height in metres by year in the layer's legend colour, a dashed rule at `currentYear`, gaps where there is no data. */
 export function heightChart(def: LayerDef, series: HeightSeriesPoints, currentYear: number): HTMLElement {
   const colors = def.legend.kind === "ramp" ? def.legend.colors : [];
-  const color = colors[Math.max(0, colors.length - 2)] ?? INK;
+  // A mid-to-high stop: dark enough on the light panel, distinct from the axis ink.
+  const color = colors[Math.round((colors.length - 1) * 0.6)] ?? INK;
   const years = series.map((s) => s.year);
   const y0 = Math.min(...years);
   const y1 = Math.max(...years);

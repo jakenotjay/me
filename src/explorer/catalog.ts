@@ -443,21 +443,22 @@ export const LAYERS: LayerDef[] = [
     citation: ECHOSAT_CITATION,
     // Each UTM zone in view opens its own store, so keep it to a few zones.
     minZoom: 5,
-    zarr: { array: "canopy_height", utmZones: true, time: "time", scale: 0.01, range: [0, 4000] },
+    zarr: { array: "canopy_height", utmZones: true, time: "time", scale: 0.01, range: [0, 3500] },
     years: range(2018, 2024),
     url: () => `${BASE}/echosat/v1/echosat.zarr`,
     legend: {
       kind: "ramp",
-      colors: ["#F7FCB9", "#ADDD8E", "#41AB5D", "#006837", "#00441B"],
+      // matplotlib magma
+      colors: ["#000004", "#1c1044", "#4f127b", "#812581", "#b5367a", "#e55064", "#fb8761", "#fec287", "#fcfdbf"],
       min: 0,
-      max: 40,
+      max: 35,
       minLabel: "0 m",
-      maxLabel: "40 m+",
+      maxLabel: "35 m+",
       note: "Canopy height in metres. Transparent where there is no data.",
     },
     render: "ramp",
     nodata: [-9999],
-    defaultOpacity: 0.85,
+    defaultOpacity: 1,
   },
   {
     id: "drivers",

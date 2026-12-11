@@ -107,8 +107,11 @@ const inspectPanel = mountInspectPanel($("left"), store, {
 const BASEMAP_LAYER: Record<ExplorerState["basemap"], string | undefined> = {
   satellite: "esri",
   osm: "osm",
+  dark: "carto-labels",
   none: undefined,
 };
+const DARK_BG = "#162038";
+const LIGHT_BG = "#F4F1EA";
 
 const map = new maplibregl.Map({
   container: "map",
@@ -129,11 +132,20 @@ const map = new maplibregl.Map({
         maxzoom: 19,
         attribution: "© OpenStreetMap contributors",
       },
+      cartoLabels: {
+        type: "raster",
+        tiles: ["a", "b", "c", "d"].map((h) => `https://${h}.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}@2x.png`),
+        tileSize: 256,
+        maxzoom: 19,
+        attribution: "© CARTO, © OpenStreetMap contributors",
+      },
     },
     layers: [
-      { id: "bg", type: "background", paint: { "background-color": "#F4F1EA" } },
+      { id: "bg", type: "background", paint: { "background-color": initial.basemap === "dark" ? DARK_BG : LIGHT_BG } },
       { id: "esri", type: "raster", source: "esri", layout: { visibility: initial.basemap === "satellite" ? "visible" : "none" } },
       { id: "osm", type: "raster", source: "osm", layout: { visibility: initial.basemap === "osm" ? "visible" : "none" } },
+      // Data layers draw beneath this (beforeId below), so place names stay readable over the raster.
+      { id: "carto-labels", type: "raster", source: "cartoLabels", layout: { visibility: initial.basemap === "dark" ? "visible" : "none" } },
     ],
   },
   center: [initial.view.lon, initial.view.lat],
@@ -171,7 +183,8 @@ function render() {
   ensureIndexes();
   const b = map.getBounds();
   setViewBounds([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
-  lastLayers = buildDeckLayers(store.get(), indexes, map.getZoom());
+  // beforeId is a MapboxOverlay (interleaved) prop, so it is not in deck's LayerProps type.
+  lastLayers = buildDeckLayers(store.get(), indexes, map.getZoom()).map((l) => l.clone({ beforeId: "carto-labels" } as object));
   const markerLayers: Layer[] = marker
     ? [
         new ScatterplotLayer<InspectPoint>({
@@ -355,6 +368,7 @@ store.subscribe((s) => {
         map.setLayoutProperty(layer, "visibility", b === s.basemap ? "visible" : "none");
       }
     }
+    map.setPaintProperty("bg", "background-color", s.basemap === "dark" ? DARK_BG : LIGHT_BG);
   }
   if (s.visible !== prev.visible) {
     cancelPreparation();
