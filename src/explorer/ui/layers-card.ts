@@ -67,7 +67,7 @@ export function mountLayersCard(root: HTMLElement, store: Store): void {
     el(
       "div",
       "credit",
-      "Satellite imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community. Map data © OpenStreetMap contributors. Dark labels © CARTO.",
+      "Satellite imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community. Map data © OpenStreetMap contributors. Dark labels © Esri, HERE, Garmin.",
     ),
   );
 
