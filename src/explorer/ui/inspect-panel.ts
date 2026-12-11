@@ -1,11 +1,11 @@
 import { layerById, SURFACE_WATER_SEAM } from "../catalog";
-import { decodeValue } from "../inspect/decode";
+import { decodeValue, heightSeries } from "../inspect/decode";
 import { mapLimit, runReads, type ReadJob } from "../inspect/coordinator";
-import { readLayerPoint } from "../inspect/pixel";
+import { readLayerPoint, readLayerSeries } from "../inspect/pixel";
 import { itemsAt, loadIndex } from "../indexes";
 import { activeYear, clampMonth, monthFor, yearFor, type ExplorerState, type Store } from "../state";
 import type { IndexItem, LayerDef } from "../types";
-import { forTyChart, tmfStrip, WATER_FAILED_NOTE, waterStrip } from "./chart";
+import { forTyChart, heightChart, tmfStrip, WATER_FAILED_NOTE, waterStrip } from "./chart";
 import { displayTitle, el } from "./dom";
 
 export type InspectPoint = { lon: number; lat: number };
@@ -13,6 +13,7 @@ export type InspectPoint = { lon: number; lat: number };
 type Result =
   | { kind: "single"; values: number[] | null }
   | { kind: "forty"; years: number[]; bands: (number[] | null)[] }
+  | { kind: "height"; years: number[]; raw: number[] | null }
   | { kind: "strip"; years: number[]; values: (number[] | null)[] }
   | { kind: "water"; months: string[]; values: (number[] | null | typeof FAILED)[] };
 
@@ -27,6 +28,7 @@ const phone = () => window.matchMedia("(max-width: 600px)").matches;
 function resultKind(def: LayerDef): Result["kind"] {
   if (def.inspectMonths?.length) return "water";
   if (!def.years?.length) return "single";
+  if (def.zarr?.time) return "height";
   return def.render === "forty-argmax" ? "forty" : "strip";
 }
 
@@ -40,6 +42,9 @@ async function readLayer(def: LayerDef, p: InspectPoint, month: string, signal: 
   const kind = resultKind(def);
   if (kind === "single") {
     return { kind, values: await readLayerPoint(def, items, { month }, p.lon, p.lat, signal) };
+  }
+  if (kind === "height") {
+    return { kind, years: def.years!, raw: await readLayerSeries(def, p.lon, p.lat, signal) };
   }
   if (kind === "water") {
     // 96 months, WATER_CONCURRENCY at a time through the shared limiter. A missing file (404) reads as null:
@@ -151,6 +156,9 @@ export function mountInspectPanel(
       const v = r.values[r.months.indexOf(shownMonth)];
       values = v === FAILED ? null : (v ?? null);
       shownFailed = v === FAILED;
+    } else if (r.kind === "height") {
+      const v = heightSeries(def, r.years, r.raw)[r.years.indexOf(year ?? -1)]?.metres;
+      values = v === undefined || v === null ? null : [v];
     } else {
       const i = r.years.indexOf(year ?? -1);
       values = i >= 0 ? (r.kind === "forty" ? r.bands[i] : r.values[i]) : null;
@@ -174,6 +182,8 @@ export function mountInspectPanel(
           SURFACE_WATER_SEAM,
         ),
       );
+    } else if (r.kind === "height") {
+      box.append(heightChart(def, heightSeries(def, r.years, r.raw), year ?? s.year));
     } else if (r.kind === "forty") {
       box.append(forTyChart(def, r.years.map((y, i) => ({ year: y, bands: r.bands[i] })), year ?? s.year));
     } else if (r.kind === "strip") {

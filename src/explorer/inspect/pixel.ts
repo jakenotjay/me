@@ -3,7 +3,7 @@ import { GeoTIFF } from "@developmentseed/geotiff";
 import { lonLatToCrs } from "../proj";
 import { readBands } from "../raster/bands";
 import { sourceCoopLimiter } from "../raster/limiter";
-import { isMissingStore, readZarrPoint } from "../raster/zarr";
+import { isMissingStore, readZarrPoint, readZarrSeries } from "../raster/zarr";
 import { monthFor, yearFor, yearIndex } from "../state";
 import type { IndexItem, LayerDef } from "../types";
 import { zoneAt } from "../zones";
@@ -90,19 +90,36 @@ export function isNotFound(err: unknown): boolean {
   );
 }
 
+/** The store URL for lon/lat: the UTM zone's store when the layer has one per zone, null outside any zone. */
+function zarrUrlAt(def: LayerDef, lon: number, lat: number): string | null {
+  const url = def.url({});
+  if (!def.zarr!.utmZones) return url;
+  const zone = zoneAt(lon, lat);
+  return zone ? `${url}/${zone.name}` : null;
+}
+
 /** A zarr layer at a point: the UTM zone store for lon/lat when the layer has one per zone, the year along its time dimension. */
 async function readZarrLayerPoint(def: LayerDef, year: number | undefined, lon: number, lat: number, signal?: AbortSignal) {
   const { array, utmZones, time, scale } = def.zarr!;
-  let url = def.url({});
-  if (utmZones) {
-    const zone = zoneAt(lon, lat);
-    if (!zone) return null;
-    url = `${url}/${zone.name}`;
-  }
+  const url = zarrUrlAt(def, lon, lat);
+  if (!url) return null;
   const y = year === undefined ? undefined : yearFor(def, year);
   const selection = time && y !== undefined ? { [time]: yearIndex(def, y) } : undefined;
   try {
     return await readZarrPoint(url, array, lon, lat, signal, { selection, scale, nodata: def.nodata });
+  } catch (err) {
+    if (utmZones && isMissingStore(err)) return null;
+    throw err;
+  }
+}
+
+/** A zarr layer's whole time axis at a point, in stored units (one value per `def.years`), or null outside the store. */
+export async function readLayerSeries(def: LayerDef, lon: number, lat: number, signal?: AbortSignal): Promise<number[] | null> {
+  const { array, utmZones, time } = def.zarr!;
+  const url = zarrUrlAt(def, lon, lat);
+  if (!url) return null;
+  try {
+    return await readZarrSeries(url, array, time!, lon, lat, signal);
   } catch (err) {
     if (utmZones && isMissingStore(err)) return null;
     throw err;

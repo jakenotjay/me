@@ -160,6 +160,95 @@ export function forTyChart(def: LayerDef, series: ForTySeries, currentYear: numb
   return wrap;
 }
 
+export type HeightSeriesPoints = { year: number; metres: number | null }[];
+
+/** Upper bound of the height axis: the max rounded up to a multiple of 5 m, at least 5 m. */
+export function heightAxisMax(series: HeightSeriesPoints): number {
+  const max = Math.max(0, ...series.map((s) => s.metres ?? 0));
+  return Math.max(5, Math.ceil(max / 5) * 5);
+}
+
+/** Line chart of height in metres by year in the layer's legend colour, a dashed rule at `currentYear`, gaps where there is no data. */
+export function heightChart(def: LayerDef, series: HeightSeriesPoints, currentYear: number): HTMLElement {
+  const colors = def.legend.kind === "ramp" ? def.legend.colors : [];
+  const color = colors[Math.max(0, colors.length - 2)] ?? INK;
+  const years = series.map((s) => s.year);
+  const y0 = Math.min(...years);
+  const y1 = Math.max(...years);
+  const top = heightAxisMax(series);
+  const H = 170;
+  const m = { l: 34, r: 18, t: 10, b: 22 };
+  const X = scale(y0, y1, m.l, W - m.r);
+  const Y = scale(0, top, H - m.b, m.t);
+
+  const wrap = el("div", "chart");
+  const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, class: "cv", role: "img" });
+  root.setAttribute("aria-label", `${def.title} in metres by year, ${y0} to ${y1}`);
+
+  const ticks = [0, top / 2, top];
+  for (const v of ticks) {
+    root.append(svg("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: GRID, "stroke-width": v === 0 ? 1 : 0.6, opacity: v === 0 ? 1 : 0.7 }));
+    const t = svg("text", { x: m.l - 6, y: Y(v) + 3.5, "text-anchor": "end", fill: MUTED, "font-size": 10, "font-family": "var(--mono)" });
+    t.textContent = `${Number.isInteger(v) ? v : v.toFixed(1)} m`;
+    root.append(t);
+  }
+  for (const yr of years) {
+    if ((yr - y0) % 2 !== 0 && yr !== y1) continue;
+    const t = svg("text", {
+      x: X(yr), y: H - 6, "text-anchor": "middle", fill: yr === currentYear ? INK : MUTED, "font-size": 10, "font-family": "var(--mono)",
+      "font-weight": yr === currentYear ? 700 : 400,
+    });
+    t.textContent = String(yr);
+    root.append(t);
+  }
+  if (currentYear >= y0 && currentYear <= y1) {
+    root.append(svg("line", { x1: X(currentYear), x2: X(currentYear), y1: m.t, y2: H - m.b, stroke: INK, "stroke-width": 1, "stroke-dasharray": "3 3" }));
+  }
+
+  let d = "";
+  let pen = false;
+  for (const s of series) {
+    if (s.metres === null) {
+      pen = false;
+      continue;
+    }
+    d += `${pen ? "L" : "M"}${X(s.year).toFixed(1)},${Y(s.metres).toFixed(1)}`;
+    pen = true;
+  }
+  if (d) root.append(svg("path", { d, fill: "none", stroke: color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+  for (const s of series) {
+    if (s.metres === null) continue;
+    root.append(svg("circle", { cx: X(s.year), cy: Y(s.metres), r: s.year === currentYear ? 4 : 2.5, fill: color, stroke: SURFACE, "stroke-width": 1.5 }));
+  }
+
+  const cross = svg("line", { y1: m.t, y2: H - m.b, stroke: MUTED, "stroke-width": 1, visibility: "hidden" });
+  root.append(cross);
+  const hit = svg("rect", { x: m.l - 6, y: 0, width: W - m.l - m.r + 12, height: H - m.b, fill: "transparent" });
+  root.append(hit);
+
+  const tip = tooltip();
+  const show = (ev: PointerEvent) => {
+    const r = root.getBoundingClientRect();
+    const vx = ((ev.clientX - r.left) / r.width) * W;
+    const s = series.reduce((best, c) => (Math.abs(X(c.year) - vx) < Math.abs(X(best.year) - vx) ? c : best));
+    cross.setAttribute("x1", String(X(s.year)));
+    cross.setAttribute("x2", String(X(s.year)));
+    cross.setAttribute("visibility", "visible");
+    tip.replaceChildren(
+      el("div", "tip-r", [swatch(color), el("b", "mono", String(s.year)), el("span", "", s.metres === null ? "no data" : `${s.metres.toFixed(1)} m`)]),
+    );
+    placeTip(tip, wrap, (X(s.year) / W) * r.width);
+  };
+  hit.addEventListener("pointermove", show);
+  hit.addEventListener("pointerdown", show);
+  hit.addEventListener("pointerleave", () => {
+    tip.hidden = true;
+    cross.setAttribute("visibility", "hidden");
+  });
+  wrap.append(root, tip);
+  return wrap;
+}
+
 export type StripSeries = {
   year: number;
   /** Class value, or null when unread / no data. */

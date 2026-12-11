@@ -95,3 +95,15 @@ export function decodeValue(def: LayerDef, values: number[] | null): Decoded {
   const entry = cls.find((c) => c.value === v);
   return entry ? { label: entry.label, color: entry.color } : NO_DATA;
 }
+
+export type HeightSeries = { year: number; metres: number | null }[];
+
+/** Stored values along a zarr layer's time axis as one entry per year: metres to 0.1, null on a nodata value. */
+export function heightSeries(def: LayerDef, years: number[], raw: ArrayLike<number> | null): HeightSeries {
+  const scale = def.zarr?.scale ?? 1;
+  return years.map((year, i) => {
+    const v = raw?.[i];
+    if (v === undefined || (def.nodata ?? []).includes(v)) return { year, metres: null };
+    return { year, metres: Math.round(v * scale * 10) / 10 };
+  });
+}

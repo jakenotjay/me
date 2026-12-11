@@ -200,3 +200,42 @@ export async function readZarrPoint(
   const [x, y] = lonLatToCrs(opened.crs, lon, lat);
   return readPoint(opened, x, y, signal, options);
 }
+
+/**
+ * Every index along `dim` at the CRS point (x, y), in stored units: one read, so the shard index is fetched once
+ * and the chunks load in parallel. Null outside the grid.
+ */
+export async function readPointSeries(
+  { source, level0, chunk, shard }: OpenedZarr,
+  x: number,
+  y: number,
+  dim: string,
+  signal?: AbortSignal,
+): Promise<number[] | null> {
+  const at = locate(level0, x, y, chunk, shard);
+  if (!at) return null;
+  const [rowDim, colDim] = source.spatialDims;
+  const spec: SliceInput[] = source.dimensionNames.map((d) => {
+    if (d === rowDim) return zarr.slice(at.row, at.row + 1);
+    if (d === colDim) return zarr.slice(at.col, at.col + 1);
+    if (d === dim) return null;
+    throw new Error(`zarr: no selection for dimension "${d}"`);
+  });
+  const { data } = await readTile(source.levels[0] as zarr.Array<ZarrDtype>, spec, signal);
+  return Array.from(data);
+}
+
+/** The series along `dim` at lon/lat in stored units; the point is projected into the store's CRS first. */
+export async function readZarrSeries(
+  url: string,
+  array: string,
+  dim: string,
+  lon: number,
+  lat: number,
+  signal?: AbortSignal,
+): Promise<number[] | null> {
+  signal?.throwIfAborted();
+  const opened = await openZarr(storeFor(url), array);
+  const [x, y] = lonLatToCrs(opened.crs, lon, lat);
+  return readPointSeries(opened, x, y, dim, signal);
+}
