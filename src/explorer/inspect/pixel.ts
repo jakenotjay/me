@@ -3,9 +3,10 @@ import { GeoTIFF } from "@developmentseed/geotiff";
 import { lonLatToCrs } from "../proj";
 import { readBands } from "../raster/bands";
 import { sourceCoopLimiter } from "../raster/limiter";
-import { readZarrPoint } from "../raster/zarr";
-import { monthFor } from "../state";
+import { isMissingStore, readZarrPoint } from "../raster/zarr";
+import { monthFor, yearFor, yearIndex } from "../state";
 import type { IndexItem, LayerDef } from "../types";
+import { zoneAt } from "../zones";
 
 export type GdalTransform = [number, number, number, number, number, number]; // x0, dx, rx, y0, ry, dy
 
@@ -89,6 +90,25 @@ export function isNotFound(err: unknown): boolean {
   );
 }
 
+/** A zarr layer at a point: the UTM zone store for lon/lat when the layer has one per zone, the year along its time dimension. */
+async function readZarrLayerPoint(def: LayerDef, year: number | undefined, lon: number, lat: number, signal?: AbortSignal) {
+  const { array, utmZones, time, scale } = def.zarr!;
+  let url = def.url({});
+  if (utmZones) {
+    const zone = zoneAt(lon, lat);
+    if (!zone) return null;
+    url = `${url}/${zone.name}`;
+  }
+  const y = year === undefined ? undefined : yearFor(def, year);
+  const selection = time && y !== undefined ? { [time]: yearIndex(def, y) } : undefined;
+  try {
+    return await readZarrPoint(url, array, lon, lat, signal, { selection, scale, nodata: def.nodata });
+  } catch (err) {
+    if (utmZones && isMissingStore(err)) return null;
+    throw err;
+  }
+}
+
 /** Read one layer at a point for a year/month, trying each index item that contains the point. */
 export async function readLayerPoint(
   def: LayerDef,
@@ -98,7 +118,7 @@ export async function readLayerPoint(
   lat: number,
   signal?: AbortSignal,
 ): Promise<number[] | null> {
-  if (def.zarr) return readZarrPoint(def.url({}), def.zarr.array, lon, lat, signal);
+  if (def.zarr) return readZarrLayerPoint(def, t.year, lon, lat, signal);
   // Layers with an inspect url (surface water) read any month it covers, not just the map's.
   const month = t.month === undefined ? undefined : def.inspectUrl ? t.month : monthFor(def, t.month);
   const urlFor = def.inspectUrl && month !== undefined ? def.inspectUrl : def.url;

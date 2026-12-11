@@ -70,3 +70,12 @@ describe("decodeValue Hansen", () => {
     expect(decodeValue(L("hansen-datamask"), [0]).label).toBe("no data");
   });
 });
+
+describe("decodeValue ECHOSAT", () => {
+  it("shows canopy height in metres with its ramp colour", () => {
+    const d = decodeValue(L("echosat-canopy-height"), [23.46]);
+    expect(d.label).toBe("23.5 m canopy height");
+    expect(d.color).toMatch(/^#[0-9A-F]{6}$/i);
+    expect(decodeValue(L("echosat-canopy-height"), null).label).toBe("no data");
+  });
+});

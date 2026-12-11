@@ -1,10 +1,14 @@
 import { ZarrSource, type GetTileDataOptions, type SliceInput } from "@developmentseed/deck.gl-zarr";
 import * as zarr from "zarrita";
-import { epsgResolver } from "../proj";
+import { epsgResolver, lonLatToCrs } from "../proj";
 
 /** Edge in pixels of an inner chunk and of a shard in the Hansen stores (25 x 25 chunks per shard). */
 export const HANSEN_CHUNK = 400;
 export const HANSEN_SHARD = 10_000;
+
+/** Element types the explorer's tile and point reads handle. */
+export type ZarrDtype = "uint8" | "int16";
+export type Size2D = [height: number, width: number];
 
 export type ZarrTileOptions = GetTileDataOptions;
 type Attrs = Record<string, unknown>;
@@ -27,29 +31,38 @@ export function withArrayAssets(attrs: Attrs, array: string): Attrs {
 
 export type Level0 = { transform: number[]; shape: [number, number] };
 
+const finestItem = (attrs: Attrs): LayoutItem => {
+  const pixel = (i: LayoutItem) => Math.abs(i["spatial:transform"]?.[0] ?? Infinity);
+  return layoutOf(attrs).reduce((a, b) => (pixel(b) < pixel(a) ? b : a));
+};
+
 /** Geometry of the finest level: `spatial:transform` as [a, b, c, d, e, f] and `spatial:shape` as [rows, cols]. */
 export function finestLevel(attrs: Attrs): Level0 {
-  const pixel = (i: LayoutItem) => Math.abs(i["spatial:transform"]?.[0] ?? Infinity);
-  const best = layoutOf(attrs).reduce((a, b) => (pixel(b) < pixel(a) ? b : a));
-  const { "spatial:transform": transform, "spatial:shape": shape } = best;
+  const { "spatial:transform": transform, "spatial:shape": shape } = finestItem(attrs);
   if (!transform || !shape) throw new Error("zarr: level without spatial:transform or spatial:shape");
   return { transform, shape: [shape[0], shape[1]] };
 }
 
 export type Located = { row: number; col: number; chunk: [number, number]; shard: [number, number] };
 
-/** Pixel, inner chunk and shard (all as [row, col]) containing lon/lat on a north-up level; null outside it. */
-export function locate(level: Level0, lon: number, lat: number, chunk = HANSEN_CHUNK, shard = HANSEN_SHARD): Located | null {
+/** Pixel, inner chunk and shard (all as [row, col]) containing the CRS point (x, y) on a north-up level; null outside it. */
+export function locate(
+  level: Level0,
+  x: number,
+  y: number,
+  chunk: Size2D = [HANSEN_CHUNK, HANSEN_CHUNK],
+  shard: Size2D = [HANSEN_SHARD, HANSEN_SHARD],
+): Located | null {
   const [a, , c, , e, f] = level.transform;
-  const col = Math.floor((lon - c) / a);
-  const row = Math.floor((lat - f) / e);
+  const col = Math.floor((x - c) / a);
+  const row = Math.floor((y - f) / e);
   if (!Number.isFinite(col) || !Number.isFinite(row)) return null;
   if (col < 0 || row < 0 || row >= level.shape[0] || col >= level.shape[1]) return null;
   return {
     row,
     col,
-    chunk: [Math.floor(row / chunk), Math.floor(col / chunk)],
-    shard: [Math.floor(row / shard), Math.floor(col / shard)],
+    chunk: [Math.floor(row / chunk[0]), Math.floor(col / chunk[1])],
+    shard: [Math.floor(row / shard[0]), Math.floor(col / shard[1])],
   };
 }
 
@@ -57,7 +70,37 @@ export function locate(level: Level0, lon: number, lat: number, chunk = HANSEN_C
 export const shardKey = (level: number, array: string, [row, col]: [number, number]) => `/${level}/${array}/c/${row}/${col}`;
 
 export type AsyncStore = Parameters<typeof zarr.withMaybeConsolidatedMetadata>[0];
-export type OpenedZarr = { source: ZarrSource; level0: Level0; array: string };
+export type OpenedZarr = {
+  source: ZarrSource;
+  level0: Level0;
+  array: string;
+  /** EPSG code of the store's CRS (4326 without `proj:code`). */
+  crs: number;
+  /** Inner chunk and shard shape of the finest level's array, as [rows, cols]. */
+  chunk: Size2D;
+  shard: Size2D;
+};
+
+/** A store or node that does not exist (a UTM zone with no data), as opposed to a failed request. */
+export function isMissingStore(err: unknown): boolean {
+  return zarr.isZarritaError(err, "NotFoundError");
+}
+
+const crsOf = (attrs: Attrs): number => {
+  const m = /^EPSG:(\d+)$/.exec(String(attrs["proj:code"] ?? ""));
+  return m ? Number(m[1]) : 4326;
+};
+
+type ArrayJson = { chunk_grid?: { configuration?: { chunk_shape?: number[] } }; codecs?: { name: string }[] };
+
+/** Outer chunk (the shard, for a sharded array) as [rows, cols], from the array's own metadata. */
+async function shardShape(store: AsyncStore, path: string, yIndex: number, xIndex: number, chunk: Size2D): Promise<Size2D> {
+  const bytes = await store.get(`${path}/zarr.json` as never);
+  const meta = bytes ? (JSON.parse(new TextDecoder().decode(bytes)) as ArrayJson) : undefined;
+  const outer = meta?.chunk_grid?.configuration?.chunk_shape;
+  if (!outer || !meta?.codecs?.some((c) => c.name === "sharding_indexed")) return chunk;
+  return [outer[yIndex], outer[xIndex]];
+}
 
 const stores = new Map<string, zarr.FetchStore>();
 /**
@@ -85,7 +128,12 @@ export function openZarr(store: AsyncStore, array: string): Promise<OpenedZarr> 
       const root = await zarr.open.v3(zarr.root(consolidated), { kind: "group" });
       const attrs = root.attrs as Attrs;
       const source = await ZarrSource.open(root, { geoZarrMetadata: withArrayAssets(attrs, array), epsgResolver });
-      return { source, level0: finestLevel(attrs), array };
+      const [yIndex, xIndex] = source.spatialDims.map((d) => source.dimensionNames.indexOf(d));
+      const finest = source.levels[0];
+      const chunk: Size2D = [finest.chunks[yIndex], finest.chunks[xIndex]];
+      const path = root.resolve(`${finestItem(attrs).asset}/${array}`).path;
+      const shard = await shardShape(consolidated, path, yIndex, xIndex, chunk);
+      return { source, level0: finestLevel(attrs), array, crs: crsOf(attrs), chunk, shard };
     })();
     opened.set(store, p);
     p.catch(() => opened.delete(store));
@@ -93,26 +141,62 @@ export function openZarr(store: AsyncStore, array: string): Promise<OpenedZarr> 
   return p;
 }
 
-/** Read the slice of one tile: uint8 rows x cols, absent chunks as the fill value 0. */
-export async function readTile(
-  arr: zarr.Array<"uint8">,
+/** Read the slice of one tile: rows x cols of a (possibly time-pinned) array; absent chunks read as the fill value. */
+export async function readTile<D extends ZarrDtype>(
+  arr: zarr.Array<D>,
   sliceSpec: SliceInput[],
   signal?: AbortSignal,
-): Promise<{ data: Uint8Array; width: number; height: number }> {
+): Promise<{ data: Uint8Array | Int16Array; width: number; height: number }> {
   const chunk = await zarr.get(arr, sliceSpec, { opts: { signal } });
   const [height, width] = chunk.shape;
-  return { data: chunk.data as Uint8Array, width, height };
+  return { data: chunk.data as Uint8Array | Int16Array, width, height };
 }
 
-/** The value at lon/lat from the finest level, as a one-element band list; null outside the grid. */
-export async function readPoint({ source, level0 }: OpenedZarr, lon: number, lat: number, signal?: AbortSignal): Promise<number[] | null> {
-  const at = locate(level0, lon, lat);
+export type PointOptions = {
+  /** Index for each non-spatial dimension, such as `{ time: 3 }`. */
+  selection?: Record<string, number>;
+  /** Multiply the stored value by this. */
+  scale?: number;
+  /** Stored values that read as no data (null). */
+  nodata?: readonly number[];
+};
+
+/**
+ * The value at the CRS point (x, y) from the finest level, as a one-element band list; null outside the grid
+ * or on a `nodata` value.
+ */
+export async function readPoint(
+  { source, level0, chunk, shard }: OpenedZarr,
+  x: number,
+  y: number,
+  signal?: AbortSignal,
+  { selection = {}, scale, nodata = [] }: PointOptions = {},
+): Promise<number[] | null> {
+  const at = locate(level0, x, y, chunk, shard);
   if (!at) return null;
-  const { data } = await readTile(source.levels[0] as zarr.Array<"uint8">, [zarr.slice(at.row, at.row + 1), zarr.slice(at.col, at.col + 1)], signal);
-  return [data[0]];
+  const [rowDim, colDim] = source.spatialDims;
+  const spec: SliceInput[] = source.dimensionNames.map((dim) => {
+    if (dim === rowDim) return zarr.slice(at.row, at.row + 1);
+    if (dim === colDim) return zarr.slice(at.col, at.col + 1);
+    if (!(dim in selection)) throw new Error(`zarr: no selection for dimension "${dim}"`);
+    return selection[dim];
+  });
+  const { data } = await readTile(source.levels[0] as zarr.Array<ZarrDtype>, spec, signal);
+  if (nodata.includes(data[0])) return null;
+  return [scale === undefined ? data[0] : data[0] * scale];
 }
 
-export async function readZarrPoint(url: string, array: string, lon: number, lat: number, signal?: AbortSignal): Promise<number[] | null> {
+/** The value at lon/lat; the point is projected into the store's CRS first. */
+export async function readZarrPoint(
+  url: string,
+  array: string,
+  lon: number,
+  lat: number,
+  signal?: AbortSignal,
+  options?: PointOptions,
+): Promise<number[] | null> {
   signal?.throwIfAborted();
-  return readPoint(await openZarr(storeFor(url), array), lon, lat, signal);
+  const opened = await openZarr(storeFor(url), array);
+  const [x, y] = lonLatToCrs(opened.crs, lon, lat);
+  return readPoint(opened, x, y, signal, options);
 }

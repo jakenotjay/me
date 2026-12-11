@@ -1,13 +1,13 @@
 import { describe, it, expect } from "vitest";
 import { LAYERS, layerById } from "./catalog";
 
-const IDS = ["forty-v2","forty-v1","tmf-annual-change","tmf-deforestation-year","tmf-degradation-year","tmf-transition-main","tmf-transition-subtypes","tmf-undisturbed-degraded","drivers","natural-planted","gfc-2020","gft-2020","surface-water","hansen-lossyear","hansen-treecover2000","hansen-gain","hansen-datamask"];
+const IDS = ["forty-v2","forty-v1","tmf-annual-change","tmf-deforestation-year","tmf-degradation-year","tmf-transition-main","tmf-transition-subtypes","tmf-undisturbed-degraded","drivers","natural-planted","gfc-2020","gft-2020","surface-water","hansen-lossyear","hansen-treecover2000","hansen-gain","hansen-datamask","echosat-canopy-height"];
 const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 
 describe("catalog", () => {
-  it("has all 17 unique ids", () => {
+  it("has all 18 unique ids", () => {
     expect(LAYERS.map((l) => l.id).sort()).toEqual([...IDS].sort());
-    expect(new Set(LAYERS.map((l) => l.id)).size).toBe(17);
+    expect(new Set(LAYERS.map((l) => l.id)).size).toBe(18);
   });
   it("has descriptions and legends", () => {
     for (const l of LAYERS) {
@@ -35,6 +35,13 @@ describe("catalog", () => {
     expect(layerById("forty-v1")!.url({ id: "31U/raster_31U_20_0_0" })).toBe("https://data.source.coop/epoch/forest-typology-2020/v1/31U/raster_31U_20_0_0.tif");
     expect(layerById("tmf-annual-change")!.url({ id: "S20_W70", year: 1990 })).toBe("https://data.source.coop/epoch/jrc-tmf/v1_2025/S20_W70/AnnualChange_1990.tif");
     expect(layerById("surface-water")!.url({ id: "0E_10N", month: "2024-01" })).toBe("https://data.source.coop/epoch/jrc-global-surface-water-monthly/v1_5/2024/2024_01/monthlyhistory_0E_10N_v1_5_2024_01.tif");
+  });
+  it("echosat is a zarr store per UTM zone with a time dimension", () => {
+    const def = layerById("echosat-canopy-height")!;
+    expect(def.url({})).toBe("https://data.source.coop/epoch/echosat/v1/echosat.zarr");
+    expect(def.zarr).toMatchObject({ array: "canopy_height", utmZones: true, time: "time", scale: 0.01 });
+    expect(def.title).toBe("Canopy height (ECHOSAT)");
+    expect(def.origin.by).toBe("ECHOSAT, Pauls et al. 2026, CC-BY 4.0");
   });
   it("forty-v2 legend", () => {
     const lg = layerById("forty-v2")!.legend;

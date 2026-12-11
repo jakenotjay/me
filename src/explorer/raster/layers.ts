@@ -17,11 +17,12 @@ import {
   rescaleToIndex,
   toClassIndices,
 } from "./colormap";
-import { activeYear, monthFor, yearFor, type ExplorerState } from "../state";
+import { activeYear, monthFor, yearFor, yearIndex, type ExplorerState } from "../state";
+import { zonesInBounds, type Bbox } from "../zones";
 import { fortyReader } from "./reader";
 import { ZarrLayer, type ZarrInput, type ZarrSource } from "@developmentseed/deck.gl-zarr";
 import type * as zarr from "zarrita";
-import { openZarr, readTile, storeFor, type AsyncStore, type ZarrTileOptions } from "./zarr";
+import { isMissingStore, openZarr, readTile, storeFor, type AsyncStore, type ZarrDtype, type ZarrTileOptions } from "./zarr";
 import { createSourceLimiter, sourceCoopLimiter } from "./limiter";
 import { logFailureOnce } from "./retry-fetch";
 import { ARGMAX_NODATA, argmaxClasses } from "./forty";
@@ -38,7 +39,7 @@ export function sourceId(def: LayerDef, itemId: string | undefined, t: TimeKey):
 type ClassTileData = { texture: Texture; lut: Texture; width: number; height: number; byteLength: number };
 type TileFns = {
   getTileData: (image: GeoTIFF | Overview, o: GetTileDataOptions) => Promise<ClassTileData>;
-  getZarrTileData: (arr: zarr.Array<"uint8">, o: ZarrTileOptions) => Promise<ClassTileData>;
+  getZarrTileData: (arr: zarr.Array<ZarrDtype>, o: ZarrTileOptions) => Promise<ClassTileData>;
   renderTile: (d: ClassTileData) => RenderTileResult;
 };
 
@@ -66,8 +67,8 @@ function tileFns(def: LayerDef, mode: "main" | "presence"): TileFns {
     toIndices = (bands) => argmaxClasses(bands, ARGMAX_NODATA, bands.length < nClasses);
   } else if (def.render === "ramp" && legend.kind === "ramp" && !legend.integer) {
     lutBytes = buildLut(legend, nodata);
-    const { min, max } = legend;
-    // uint16 years etc: rescale on the CPU into 1..255, nodata -> 0 (transparent).
+    const [min, max] = def.zarr?.range ?? [legend.min, legend.max];
+    // uint16 years, int16 heights etc: rescale on the CPU into 1..255, nodata -> 0 (transparent).
     toIndices = (bands) => rescaleToIndex(bands[def.band ?? 0], min, max, nodata);
   } else {
     lutBytes = buildLut(legend, nodata);
@@ -141,6 +142,11 @@ let clock = 0;
 // Nine default Retina frames need ~65–99 MiB of class textures. Keep a
 // bounded budget with headroom for larger viewports instead of evicting a year.
 const MAX_FRAME_BYTES = 256 * 1024 * 1024;
+
+let viewBounds: Bbox | null = null;
+/** Lon/lat box of the map view; the UTM-zone layers draw the zones it intersects. */
+export function setViewBounds(bounds: Bbox | null) { viewBounds = bounds; }
+const zonesInView = () => (viewBounds ? zonesInBounds(viewBounds) : []);
 
 export function setPreparingState(state: ExplorerState | null, urgent = false) { preparingState = state; preparingUrgent = urgent; }
 
@@ -272,7 +278,9 @@ export function frameLayerIds(state: ExplorerState, zoom: number): string[] {
     if (!def || zoom < def.minZoom) return [];
     const key = frameFor(def, state, zoom).key;
     const gen = frames.get(key);
-    if (def.zarr) return [`zarr:${gen?.renderId ?? key}`];
+    const base = `zarr:${gen?.renderId ?? key}`;
+    if (def.zarr?.utmZones) return zonesInView().map((z) => `${base}:${z.name}`);
+    if (def.zarr) return [base];
     return [gen?.sources ? `mosaic:${gen.renderId}` : `cog:${gen?.renderId ?? key}`];
   });
 }
@@ -309,33 +317,41 @@ function dropTile(gen: Gen, tile: { content?: ClassTileData | null }) {
 }
 
 // The layer opens the store through the shared, cached open, so its shard indexes outlive layer rebuilds.
-class ExplorerZarrLayer extends ZarrLayer<ClassTileData, "uint8"> {
+class ExplorerZarrLayer extends ZarrLayer<ClassTileData, ZarrDtype> {
   static layerName = "ExplorerZarrLayer";
 
-  declare props: ZarrLayer<ClassTileData, "uint8">["props"] & { explorerArray: string };
-  protected _openSource(input: ZarrInput, signal: AbortSignal): Promise<ZarrSource<"uint8">> {
+  declare props: ZarrLayer<ClassTileData, ZarrDtype>["props"] & { explorerArray: string };
+  protected _openSource(input: ZarrInput, signal: AbortSignal): Promise<ZarrSource<ZarrDtype>> {
     signal.throwIfAborted();
-    return openZarr(input as AsyncStore, this.props.explorerArray).then((o) => o.source as ZarrSource<"uint8">);
+    return openZarr(input as AsyncStore, this.props.explorerArray).then((o) => o.source as ZarrSource<ZarrDtype>);
   }
 }
 
-function zarrFor(def: LayerDef, gen: Gen, id: string, opacity: number, track: Track) {
+function zarrFor(def: LayerDef, gen: Gen, id: string, opacity: number, track: Track, zone?: string) {
   const fns = fnsFor(def, gen.mode);
-  const url = def.url({});
+  const url = zone ? `${def.url({})}/${zone}` : def.url({});
+  const { array, time } = def.zarr!;
   return new ExplorerZarrLayer({
     id,
     source: storeFor(url),
-    ...({ explorerArray: def.zarr!.array } as object),
-    selection: {},
+    ...({ explorerArray: array } as object),
+    selection: time ? { [time]: yearIndex(def, gen.t.year!) } : {},
     maxRequests: gen.background ? 4 : 32,
     getTileData: async (arr, o) => keepTile(gen, await fns.getZarrTileData(arr, o)),
     renderTile: fns.renderTile,
     onTileUnload: (tile: { content?: ClassTileData | null }) => dropTile(gen, tile),
     opacity,
     onError: (err: Error) => {
+      if (zone && isMissingStore(err)) {
+        // A zone with no data is settled, not failed.
+        gen.loadedSources.add(zone);
+        checkMosaic(track, gen);
+        return;
+      }
       logFailureOnce(url, err);
-      gen.failedSources.add(id);
-      finish(track, gen);
+      gen.failedSources.add(zone ?? id);
+      if (zone) checkMosaic(track, gen);
+      else finish(track, gen);
       onFailures?.();
     },
     onTileError: (err: Error) => {
@@ -343,8 +359,22 @@ function zarrFor(def: LayerDef, gen: Gen, id: string, opacity: number, track: Tr
       gen.tileFailed = true;
       onFailures?.();
     },
-    onViewportLoad: () => finish(track, gen),
+    onViewportLoad: () => {
+      if (zone) {
+        gen.loadedSources.add(zone);
+        checkMosaic(track, gen);
+      } else finish(track, gen);
+    },
   });
+}
+
+/** One layer per UTM zone in view; the generation is loaded once every zone in `gen.viewport` has settled. */
+function zoneLayers(def: LayerDef, gen: Gen, opacity: number, track: Track): Layer[] {
+  const zones = zonesInView();
+  gen.viewport = zones.map((z) => z.name);
+  if (!zones.length) finish(track, gen);
+  else checkMosaic(track, gen);
+  return zones.map((z) => zarrFor(def, gen, `zarr:${gen.renderId}:${z.name}`, opacity, track, z.name));
 }
 
 // Keep standalone opens tied to deck's abort signal while applying our resolver and shared limiter.
@@ -397,8 +427,9 @@ function cogFor(def: LayerDef, gen: Gen, id: string, url: string, opacity: numbe
   });
 }
 
-function layersFor(def: LayerDef, gen: Gen, opacity: number, track: Track): Layer {
+function layersFor(def: LayerDef, gen: Gen, opacity: number, track: Track): Layer | Layer[] {
   const urlArgs = { year: gen.t.year, month: gen.t.month };
+  if (def.zarr?.utmZones) return zoneLayers(def, gen, opacity, track);
   if (def.zarr) return zarrFor(def, gen, `zarr:${gen.renderId}`, opacity, track);
   if (!gen.sources) {
     return cogFor(def, gen, `cog:${gen.renderId}`, def.url(urlArgs), opacity, track);
@@ -474,7 +505,7 @@ export function buildDeckLayers(state: ExplorerState, indexes: Partial<Record<In
     const active = selected.has(gen);
     const visible = active || warming.has(gen);
     const layer = layersFor(def, gen, active ? (state.opacity[def.id] ?? def.defaultOpacity) : 0, tracks.get(def.id)!);
-    out.push(layer.clone({ visible }));
+    for (const l of [layer].flat()) out.push(l.clone({ visible }));
   }
   return out;
 }

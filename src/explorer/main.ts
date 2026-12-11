@@ -27,6 +27,7 @@ import {
   onLayersChanged,
   PRESENCE_MAX_ZOOM,
   scheduleDispose,
+  setViewBounds,
 } from "./raster/layers";
 import { TimelinePreloader } from "./raster/preloader";
 import { timeAxis, createStore, decodeHash, encodeHash, type ExplorerState } from "./state";
@@ -79,8 +80,8 @@ function timeProgress(): LayerLoadProgress[] {
       // Generation completion is latched for time switching. deck's public
       // isLoaded also accounts for newly selected tiles after a pan or zoom.
       const ids = frameLayerIds(state, state.view.zoom);
-      const layer = lastLayers.find((l) => ids.includes(l.id) && (l.id.startsWith(`mosaic:${def!.id}|`) || l.id.startsWith(`cog:${def!.id}|`)));
-      if (mapMoving || (progress.settled && layer && !layer.isLoaded)) {
+      const shown = lastLayers.filter((l) => ids.includes(l.id) && ["mosaic", "cog", "zarr"].some((k) => l.id.startsWith(`${k}:${def!.id}|`)));
+      if (mapMoving || (progress.settled && shown.some((l) => !l.isLoaded))) {
         return { loaded: 0, total: null, failed: progress.failed, settled: false };
       }
       return progress;
@@ -168,6 +169,8 @@ function ensureIndexes() {
 
 function render() {
   ensureIndexes();
+  const b = map.getBounds();
+  setViewBounds([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
   lastLayers = buildDeckLayers(store.get(), indexes, map.getZoom());
   const markerLayers: Layer[] = marker
     ? [

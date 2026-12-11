@@ -17,6 +17,13 @@ const HANSEN_CITATION = {
   text: "Hansen et al. 2013, Science 342",
   url: "https://doi.org/10.1126/science.1244693",
 };
+const ECHOSAT_ORIGIN = { by: "ECHOSAT, Pauls et al. 2026, CC-BY 4.0", url: "https://echosat.uni-muenster.de/" };
+const ECHOSAT_CITATION = {
+  license: "CC BY 4.0",
+  licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
+  text: "Pauls et al. 2026, ECHOSAT: Estimating Canopy Height Over Space And Time",
+  url: "https://arxiv.org/abs/2602.21421",
+};
 const TMF_ORIGIN = { by: "European Commission JRC, TMF v1.2025", url: "https://forobs.jrc.ec.europa.eu/TMF/data" };
 function need<T>(v: T | undefined, name: string): T {
   if (v === undefined || v === null || (v as unknown) === "") throw new Error(`catalog url: missing ${name}`);
@@ -425,6 +432,32 @@ export const LAYERS: LayerDef[] = [
     render: "classes",
     nodata: [0],
     defaultOpacity: 0.5,
+  },
+  {
+    id: "echosat-canopy-height",
+    group: "echosat",
+    title: "Canopy height (ECHOSAT)",
+    description: "Global canopy height at 10 m for each year 2018–2024, stored as one GeoZarr per UTM zone.",
+    sourceUrl: readme("echosat"),
+    origin: ECHOSAT_ORIGIN,
+    citation: ECHOSAT_CITATION,
+    // Each UTM zone in view opens its own store, so keep it to a few zones.
+    minZoom: 5,
+    zarr: { array: "canopy_height", utmZones: true, time: "time", scale: 0.01, range: [0, 4000] },
+    years: range(2018, 2024),
+    url: () => `${BASE}/echosat/v1/echosat.zarr`,
+    legend: {
+      kind: "ramp",
+      colors: ["#F7FCB9", "#ADDD8E", "#41AB5D", "#006837", "#00441B"],
+      min: 0,
+      max: 40,
+      minLabel: "0 m",
+      maxLabel: "40 m+",
+      note: "Canopy height in metres. Transparent where there is no data.",
+    },
+    render: "ramp",
+    nodata: [-9999],
+    defaultOpacity: 0.85,
   },
   {
     id: "drivers",

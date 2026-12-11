@@ -49,6 +49,13 @@ export function createStore(initial: ExplorerState): Store {
   };
 }
 
+/** Index of `year` in `def.years`, the position along a zarr time dimension. */
+export function yearIndex(def: LayerDef, year: number): number {
+  const i = def.years?.indexOf(year) ?? -1;
+  if (i < 0) throw new Error(`${def.id}: no data for ${year}`);
+  return i;
+}
+
 /** Nearest available year in `def.years`; undefined if the layer has no years. */
 export function yearFor(def: LayerDef, year: number): number | undefined {
   if (!def.years?.length) return undefined;

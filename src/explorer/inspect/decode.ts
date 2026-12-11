@@ -76,6 +76,11 @@ export function decodeValue(def: LayerDef, values: number[] | null): Decoded {
   }
   if (def.id === "hansen-gain" && values[0] === 0) return { label: "No gain" };
 
+  if (def.id === "echosat-canopy-height") {
+    const v = values[0];
+    return { label: `${v.toFixed(1)} m canopy height`, color: rampColor(def, v) };
+  }
+
   if (def.render === "ramp") {
     const v = values[0];
     if (v === 0) return { label: "Never" };

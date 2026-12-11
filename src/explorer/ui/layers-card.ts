@@ -7,6 +7,7 @@ const GROUPS: Array<{ id: LayerGroup; title: string }> = [
   { id: "forty", title: "Forest typology (ForTy)" },
   { id: "tmf", title: "JRC Tropical Moist Forests" },
   { id: "hansen", title: "Hansen Global Forest Change" },
+  { id: "echosat", title: "ECHOSAT canopy height" },
   { id: "other", title: "Other Epoch datasets" },
 ];
 
