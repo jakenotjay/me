@@ -6,7 +6,7 @@ export type ExplorerState = {
   opacity: Record<string, number>;
   year: number;
   month: string;
-  basemap: "satellite" | "osm" | "none";
+  basemap: "satellite" | "osm" | "dark" | "none";
   inspect: boolean;
   view: { lon: number; lat: number; zoom: number };
   controlsOpen: boolean;
@@ -21,7 +21,7 @@ export type Store = {
 // Northern Mato Grosso, Brazil: a forest frontier where ForTy v2 visibly changes between 2017 and 2025
 // (primary forest turning "regrowing", cleared patches reclaimed). Above ForTy's minZoom of 8.
 export const DEFAULT_VIEW = { lon: -55.0, lat: -11.0, zoom: 9 };
-const BASEMAPS = ["satellite", "osm", "none"] as const;
+const BASEMAPS = ["satellite", "osm", "dark", "none"] as const;
 
 export function defaultState(): ExplorerState {
   return {
@@ -47,6 +47,13 @@ export function createStore(initial: ExplorerState): Store {
     },
     subscribe: (fn) => void subs.push(fn),
   };
+}
+
+/** Index of `year` in `def.years`, the position along a zarr time dimension. */
+export function yearIndex(def: LayerDef, year: number): number {
+  const i = def.years?.indexOf(year) ?? -1;
+  if (i < 0) throw new Error(`${def.id}: no data for ${year}`);
+  return i;
 }
 
 /** Nearest available year in `def.years`; undefined if the layer has no years. */

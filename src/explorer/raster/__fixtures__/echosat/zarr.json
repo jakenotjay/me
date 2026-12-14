@@ -1,0 +1,12 @@
+{
+  "attributes": {
+    "title": "ECHOSAT global canopy height 2018-2024",
+    "source": "https://echosat.uni-muenster.de/ (LZW GeoTIFFs, one per UTM zone and latitude band)",
+    "license": "CC-BY-4.0",
+    "citation": "Pauls et al. (2026), ECHOSAT: Estimating Canopy Height Over Space And Time, arXiv:2602.21421",
+    "layout": "One group per UTM zone and hemisphere (e.g. 30N = EPSG:32630, not MGRS latitude band N), each a multiscale pyramid r10m..r1280m",
+    "seam_rule": "Where latitude-band files overlap, the file whose centre is nearer wins; the other fills its nodata"
+  },
+  "zarr_format": 3,
+  "node_type": "group"
+}

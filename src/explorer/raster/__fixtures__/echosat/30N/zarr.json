@@ -1,0 +1,260 @@
+{
+  "attributes": {
+    "zarr_conventions": [
+      {
+        "uuid": "d35379db-88df-4056-af3a-620245f8e347",
+        "name": "multiscales",
+        "schema_url": "https://raw.githubusercontent.com/zarr-conventions/multiscales/refs/tags/v0.1/schema.json",
+        "spec_url": "https://github.com/zarr-conventions/multiscales/blob/v0.1/README.md",
+        "description": "Multiscale layout of zarr datasets"
+      },
+      {
+        "uuid": "f17cb550-5864-4468-aeb7-f3180cfb622f",
+        "name": "proj",
+        "schema_url": "https://raw.githubusercontent.com/zarr-conventions/proj/refs/tags/v0.1/schema.json",
+        "spec_url": "https://github.com/zarr-conventions/proj/blob/v0.1/README.md",
+        "description": "Coordinate reference system information for geospatial data"
+      },
+      {
+        "uuid": "689b58e2-cf7b-45e0-9fff-9cfc0883d6b4",
+        "name": "spatial",
+        "schema_url": "https://raw.githubusercontent.com/zarr-conventions/spatial/refs/tags/v0.1/schema.json",
+        "spec_url": "https://github.com/zarr-conventions/spatial/blob/v0.1/README.md",
+        "description": "Spatial coordinate information"
+      }
+    ],
+    "proj:code": "EPSG:32630",
+    "proj:wkt2": "PROJCRS[\"WGS 84 / UTM zone 30N\",BASEGEOGCRS[\"WGS 84\",ENSEMBLE[\"World Geodetic System 1984 ensemble\",MEMBER[\"World Geodetic System 1984 (Transit)\"],MEMBER[\"World Geodetic System 1984 (G730)\"],MEMBER[\"World Geodetic System 1984 (G873)\"],MEMBER[\"World Geodetic System 1984 (G1150)\"],MEMBER[\"World Geodetic System 1984 (G1674)\"],MEMBER[\"World Geodetic System 1984 (G1762)\"],MEMBER[\"World Geodetic System 1984 (G2139)\"],MEMBER[\"World Geodetic System 1984 (G2296)\"],ELLIPSOID[\"WGS 84\",6378137,298.257223563,LENGTHUNIT[\"metre\",1]],ENSEMBLEACCURACY[2.0]],PRIMEM[\"Greenwich\",0,ANGLEUNIT[\"degree\",0.0174532925199433]],ID[\"EPSG\",4326]],CONVERSION[\"UTM zone 30N\",METHOD[\"Transverse Mercator\",ID[\"EPSG\",9807]],PARAMETER[\"Latitude of natural origin\",0,ANGLEUNIT[\"degree\",0.0174532925199433],ID[\"EPSG\",8801]],PARAMETER[\"Longitude of natural origin\",-3,ANGLEUNIT[\"degree\",0.0174532925199433],ID[\"EPSG\",8802]],PARAMETER[\"Scale factor at natural origin\",0.9996,SCALEUNIT[\"unity\",1],ID[\"EPSG\",8805]],PARAMETER[\"False easting\",500000,LENGTHUNIT[\"metre\",1],ID[\"EPSG\",8806]],PARAMETER[\"False northing\",0,LENGTHUNIT[\"metre\",1],ID[\"EPSG\",8807]]],CS[Cartesian,2],AXIS[\"(E)\",east,ORDER[1],LENGTHUNIT[\"metre\",1]],AXIS[\"(N)\",north,ORDER[2],LENGTHUNIT[\"metre\",1]],USAGE[SCOPE[\"Navigation and medium accuracy spatial referencing.\"],AREA[\"Between 6\u00b0W and 0\u00b0W, northern hemisphere between equator and 84\u00b0N, onshore and offshore. Algeria. Burkina Faso. C\u00f4te' Ivoire (Ivory Coast). Faroe Islands - offshore. France. Ghana. Gibraltar. Ireland - offshore Irish Sea. Mali. Mauritania. Morocco. Spain. United Kingdom (UK).\"],BBOX[0,-6,84,0]],ID[\"EPSG\",32630]]",
+    "spatial:dimensions": [
+      "y",
+      "x"
+    ],
+    "spatial:bbox": [
+      163840,
+      368640,
+      910080,
+      8519680
+    ],
+    "multiscales": {
+      "layout": [
+        {
+          "asset": "r10m",
+          "spatial:shape": [
+            815104,
+            74624
+          ],
+          "spatial:transform": [
+            10,
+            0.0,
+            163840,
+            0.0,
+            -10,
+            8519680
+          ],
+          "transform": {
+            "scale": [
+              1.0,
+              1.0
+            ],
+            "translation": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "asset": "r20m",
+          "spatial:shape": [
+            407552,
+            37312
+          ],
+          "spatial:transform": [
+            20,
+            0.0,
+            163840,
+            0.0,
+            -20,
+            8519680
+          ],
+          "derived_from": "r10m",
+          "transform": {
+            "scale": [
+              2.0,
+              2.0
+            ],
+            "translation": [
+              0.0,
+              0.0
+            ]
+          },
+          "resampling_method": "average"
+        },
+        {
+          "asset": "r40m",
+          "spatial:shape": [
+            203776,
+            18656
+          ],
+          "spatial:transform": [
+            40,
+            0.0,
+            163840,
+            0.0,
+            -40,
+            8519680
+          ],
+          "derived_from": "r20m",
+          "transform": {
+            "scale": [
+              2.0,
+              2.0
+            ],
+            "translation": [
+              0.0,
+              0.0
+            ]
+          },
+          "resampling_method": "average"
+        },
+        {
+          "asset": "r80m",
+          "spatial:shape": [
+            101888,
+            9328
+          ],
+          "spatial:transform": [
+            80,
+            0.0,
+            163840,
+            0.0,
+            -80,
+            8519680
+          ],
+          "derived_from": "r40m",
+          "transform": {
+            "scale": [
+              2.0,
+              2.0
+            ],
+            "translation": [
+              0.0,
+              0.0
+            ]
+          },
+          "resampling_method": "average"
+        },
+        {
+          "asset": "r160m",
+          "spatial:shape": [
+            50944,
+            4664
+          ],
+          "spatial:transform": [
+            160,
+            0.0,
+            163840,
+            0.0,
+            -160,
+            8519680
+          ],
+          "derived_from": "r80m",
+          "transform": {
+            "scale": [
+              2.0,
+              2.0
+            ],
+            "translation": [
+              0.0,
+              0.0
+            ]
+          },
+          "resampling_method": "average"
+        },
+        {
+          "asset": "r320m",
+          "spatial:shape": [
+            25472,
+            2332
+          ],
+          "spatial:transform": [
+            320,
+            0.0,
+            163840,
+            0.0,
+            -320,
+            8519680
+          ],
+          "derived_from": "r160m",
+          "transform": {
+            "scale": [
+              2.0,
+              2.0
+            ],
+            "translation": [
+              0.0,
+              0.0
+            ]
+          },
+          "resampling_method": "average"
+        },
+        {
+          "asset": "r640m",
+          "spatial:shape": [
+            12736,
+            1166
+          ],
+          "spatial:transform": [
+            640,
+            0.0,
+            163840,
+            0.0,
+            -640,
+            8519680
+          ],
+          "derived_from": "r320m",
+          "transform": {
+            "scale": [
+              2.0,
+              2.0
+            ],
+            "translation": [
+              0.0,
+              0.0
+            ]
+          },
+          "resampling_method": "average"
+        },
+        {
+          "asset": "r1280m",
+          "spatial:shape": [
+            6368,
+            583
+          ],
+          "spatial:transform": [
+            1280,
+            0.0,
+            163840,
+            0.0,
+            -1280,
+            8519680
+          ],
+          "derived_from": "r640m",
+          "transform": {
+            "scale": [
+              2.0,
+              2.0
+            ],
+            "translation": [
+              0.0,
+              0.0
+            ]
+          },
+          "resampling_method": "average"
+        }
+      ],
+      "resampling_method": "average"
+    }
+  },
+  "zarr_format": 3,
+  "node_type": "group"
+}

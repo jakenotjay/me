@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { layerById } from "../catalog";
-import { decodeValue } from "./decode";
+import { decodeValue, heightSeries } from "./decode";
 
 const L = (id: string) => layerById(id)!;
 
@@ -68,5 +68,26 @@ describe("decodeValue Hansen", () => {
     expect(decodeValue(L("hansen-gain"), [0]).label).toBe("No gain");
     expect(decodeValue(L("hansen-datamask"), [2]).label).toBe("Permanent water");
     expect(decodeValue(L("hansen-datamask"), [0]).label).toBe("no data");
+  });
+});
+
+describe("decodeValue ECHOSAT", () => {
+  it("shows canopy height in metres with its ramp colour", () => {
+    const d = decodeValue(L("echosat-canopy-height"), [23.46]);
+    expect(d.label).toBe("23.5 m canopy height");
+    expect(d.color).toMatch(/^#[0-9A-F]{6}$/i);
+    expect(decodeValue(L("echosat-canopy-height"), null).label).toBe("no data");
+  });
+});
+
+describe("heightSeries", () => {
+  const years = [2018, 2019, 2020, 2021, 2022, 2023, 2024];
+  it("converts cm to metres at 0.1 and leaves nodata years as gaps", () => {
+    const s = heightSeries(L("echosat-canopy-height"), years, [2346, 2350, -9999, 0, 100, 4001, -9999]);
+    expect(s.map((x) => x.metres)).toEqual([23.5, 23.5, null, 0, 1, 40, null]);
+    expect(s.map((x) => x.year)).toEqual(years);
+  });
+  it("is all gaps without a read", () => {
+    expect(heightSeries(L("echosat-canopy-height"), years, null).every((x) => x.metres === null)).toBe(true);
   });
 });

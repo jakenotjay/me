@@ -5,6 +5,7 @@ const PRODUCT_NAMES: Record<string, string> = {
   "forest-typology-2020": "Forest typology (ForTy)",
   "jrc-tmf": "JRC Tropical Moist Forests",
   "hansen-global-forest-change": "Hansen Global Forest Change",
+  echosat: "ECHOSAT canopy height",
   "global-forest-loss-drivers": "Global forest loss drivers",
   "global-natural-planted-forests": "Global natural and planted forests",
   "jrc-global-forest-cover-2020": "JRC global forest cover 2020",
@@ -37,7 +38,7 @@ export function mountAbout(root: HTMLElement): void {
     el(
       "p",
       "",
-      "A map of Epoch's open forest datasets, mirrored on Source Cooperative. The browser reads them directly as cloud-optimised GeoTIFFs, or as GeoZarr for Hansen Global Forest Change; there is no server behind this page.",
+      "A map of Epoch's open forest datasets, mirrored on Source Cooperative. The browser reads them directly as cloud-optimised GeoTIFFs, or as GeoZarr for Hansen Global Forest Change and ECHOSAT canopy height; there is no server behind this page.",
     ),
     el(
       "p",

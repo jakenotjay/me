@@ -27,6 +27,7 @@ import {
   onLayersChanged,
   PRESENCE_MAX_ZOOM,
   scheduleDispose,
+  setViewBounds,
 } from "./raster/layers";
 import { TimelinePreloader } from "./raster/preloader";
 import { timeAxis, createStore, decodeHash, encodeHash, type ExplorerState } from "./state";
@@ -79,8 +80,8 @@ function timeProgress(): LayerLoadProgress[] {
       // Generation completion is latched for time switching. deck's public
       // isLoaded also accounts for newly selected tiles after a pan or zoom.
       const ids = frameLayerIds(state, state.view.zoom);
-      const layer = lastLayers.find((l) => ids.includes(l.id) && (l.id.startsWith(`mosaic:${def!.id}|`) || l.id.startsWith(`cog:${def!.id}|`)));
-      if (mapMoving || (progress.settled && layer && !layer.isLoaded)) {
+      const shown = lastLayers.filter((l) => ids.includes(l.id) && ["mosaic", "cog", "zarr"].some((k) => l.id.startsWith(`${k}:${def!.id}|`)));
+      if (mapMoving || (progress.settled && shown.some((l) => !l.isLoaded))) {
         return { loaded: 0, total: null, failed: progress.failed, settled: false };
       }
       return progress;
@@ -106,8 +107,11 @@ const inspectPanel = mountInspectPanel($("left"), store, {
 const BASEMAP_LAYER: Record<ExplorerState["basemap"], string | undefined> = {
   satellite: "esri",
   osm: "osm",
+  dark: "dark-labels",
   none: undefined,
 };
+const DARK_BG = "#162038";
+const LIGHT_BG = "#F4F1EA";
 
 const map = new maplibregl.Map({
   container: "map",
@@ -128,11 +132,20 @@ const map = new maplibregl.Map({
         maxzoom: 19,
         attribution: "© OpenStreetMap contributors",
       },
+      darkLabels: {
+        type: "raster",
+        tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}"],
+        tileSize: 256,
+        maxzoom: 16,
+        attribution: "Esri, HERE, Garmin, © OpenStreetMap contributors",
+      },
     },
     layers: [
-      { id: "bg", type: "background", paint: { "background-color": "#F4F1EA" } },
+      { id: "bg", type: "background", paint: { "background-color": initial.basemap === "dark" ? DARK_BG : LIGHT_BG } },
       { id: "esri", type: "raster", source: "esri", layout: { visibility: initial.basemap === "satellite" ? "visible" : "none" } },
       { id: "osm", type: "raster", source: "osm", layout: { visibility: initial.basemap === "osm" ? "visible" : "none" } },
+      // Data layers draw beneath this (beforeId below), so place names stay readable over the raster.
+      { id: "dark-labels", type: "raster", source: "darkLabels", layout: { visibility: initial.basemap === "dark" ? "visible" : "none" } },
     ],
   },
   center: [initial.view.lon, initial.view.lat],
@@ -168,7 +181,10 @@ function ensureIndexes() {
 
 function render() {
   ensureIndexes();
-  lastLayers = buildDeckLayers(store.get(), indexes, map.getZoom());
+  const b = map.getBounds();
+  setViewBounds([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
+  // beforeId is a MapboxOverlay (interleaved) prop, so it is not in deck's LayerProps type.
+  lastLayers = buildDeckLayers(store.get(), indexes, map.getZoom()).map((l) => l.clone({ beforeId: "dark-labels" } as object));
   const markerLayers: Layer[] = marker
     ? [
         new ScatterplotLayer<InspectPoint>({
@@ -352,6 +368,7 @@ store.subscribe((s) => {
         map.setLayoutProperty(layer, "visibility", b === s.basemap ? "visible" : "none");
       }
     }
+    map.setPaintProperty("bg", "background-color", s.basemap === "dark" ? DARK_BG : LIGHT_BG);
   }
   if (s.visible !== prev.visible) {
     cancelPreparation();
